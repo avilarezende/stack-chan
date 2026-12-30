@@ -1,0 +1,12 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "$(MODDABLE)/examples/manifest_piu.json",
+    "../../../manifest.json",
+    "../../../../testing/manifest.json",
+    "./manifest.fixture.json"
+  ],
+  "modules": {
+    "main": "./mini-app.test"
+  }
+}

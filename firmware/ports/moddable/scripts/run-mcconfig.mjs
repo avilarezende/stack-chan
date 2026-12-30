@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+
+import { spawnSync } from 'node:child_process'
+import {
+  assertNoCustomBuildOutput,
+  buildOutputDirectory,
+  ensureBuildOutputDirectory,
+  hostApplicationName,
+  moddableOutputArguments,
+} from './lib/build-output.mjs'
+import { prepareCoreS3IdfDependencies } from './lib/idf-dependencies.mjs'
+import { prepareCoreS3VersionSdkconfig } from './lib/moddable-version.mjs'
+import { manifestUsesWebRtc, prepareWebRtcSolution } from './lib/webrtc-solution.mjs'
+
+const args = process.argv.slice(2)
+
+try {
+  assertNoCustomBuildOutput(args)
+} catch (error) {
+  console.error(`[stack-chan] ${error.message}`)
+  process.exit(1)
+}
+
+ensureBuildOutputDirectory()
+let subprocessEnvironment = process.env
+const platformIndex = args.indexOf('-p')
+const platformArgument = platformIndex >= 0 ? (args[platformIndex + 1] ?? '') : ''
+const platformName = platformArgument.split(/[/:\\]/).at(-1)
+const manifest = args.find((arg) => arg.endsWith('.json'))
+const isCoreS3 = ['m5stack_cores3', 'm5stackchan_cores3'].includes(platformName)
+let usesWebRtc = false
+try {
+  usesWebRtc = Boolean(manifest) && isCoreS3 && manifestUsesWebRtc(manifest, platformName)
+  const solutionDirectory = usesWebRtc ? prepareWebRtcSolution() : undefined
+  if (solutionDirectory) subprocessEnvironment = { ...subprocessEnvironment, ESP_WEBRTC_SOLUTION: solutionDirectory }
+  if (platformName === 'm5stack_cores3') {
+    const { prepareWakeWordModel } = await import('./prepare-wakeword-model.mjs')
+    await prepareWakeWordModel()
+  }
+  if (manifest && isCoreS3) {
+    const modeArgs = args.filter((arg) => ['-d', '-dn', '-dl', '-dx', '-i'].includes(arg))
+    const mode = modeArgs.some((arg) => arg !== '-i') ? 'debug' : modeArgs.includes('-i') ? 'instrument' : 'release'
+    prepareCoreS3IdfDependencies({
+      outputDirectory: buildOutputDirectory,
+      platformName,
+      applicationName: hostApplicationName,
+      mode,
+      realtime: usesWebRtc,
+      solutionDirectory,
+    })
+  }
+} catch (error) {
+  console.error(`[stack-chan] CoreS3 build dependencies could not be prepared: ${error.message}`)
+  process.exit(1)
+}
+if (targetsM5StackChanCoreS3(args)) {
+  try {
+    const versionSdkconfig = prepareCoreS3VersionSdkconfig({
+      realtime: usesWebRtc,
+      manifestPath: manifest,
+    })
+    subprocessEnvironment = { ...subprocessEnvironment, SDKCONFIGPATH: versionSdkconfig.directory }
+  } catch (error) {
+    console.error(`[stack-chan] CoreS3 firmware version could not be prepared: ${error.message}`)
+    process.exit(1)
+  }
+}
+const result = spawnSync('mcconfig', [...moddableOutputArguments(), ...args], {
+  env: subprocessEnvironment,
+  stdio: 'inherit',
+})
+
+if (result.error) {
+  console.error(`[stack-chan] mcconfigを実行できませんでした: ${result.error.message}`)
+  process.exit(1)
+}
+
+process.exit(result.status ?? 1)
+
+function targetsM5StackChanCoreS3(values) {
+  const platformIndex = values.indexOf('-p')
+  return platformIndex >= 0 && values[platformIndex + 1]?.toLowerCase().includes('m5stackchan_cores3')
+}

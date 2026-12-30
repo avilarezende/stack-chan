@@ -6,14 +6,20 @@ export const PREFERENCE_KEYS = [
   'driver.offsetTilt',
   'ui.type',
   'ui.language',
+  'ui.brightness',
   'tts.type',
   'tts.host',
   'tts.port',
   'tts.token',
   'tts.voice',
   'tts.volume',
+  'ai.geminiToken',
+  'muse_sdk.sdk_token',
   'ai.token',
   'ai.context',
+  'camera.follow',
+  'wake.enabled',
+  'wake.model',
   'mcp.token',
 ] as const
 
@@ -28,16 +34,24 @@ export const DEFAULT_PREFERENCES: PreferenceValues = {
   'driver.offsetTilt': '0',
   'ui.type': 'simple',
   'ui.language': 'ja',
+  'ui.brightness': '100',
   'tts.type': 'voicevox',
   'tts.host': '',
   'tts.port': '',
   'tts.token': '',
   'tts.voice': '',
   'tts.volume': '1',
+  'ai.geminiToken': '',
+  'muse_sdk.sdk_token': '',
   'ai.token': '',
   'ai.context': '',
+  'camera.follow': 'off',
+  'wake.enabled': 'on',
+  'wake.model': 'hi-stack-chan',
   'mcp.token': '',
 }
 
 export const isPreferenceKey = (value: string): value is PreferenceKey =>
   (PREFERENCE_KEYS as readonly string[]).includes(value)
+
+export const isMuseCredential = (key: string) => key === 'ai.geminiToken' || key === 'muse_sdk.sdk_token'

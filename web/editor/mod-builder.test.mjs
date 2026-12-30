@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { STACKCHAN_HOST_API_VERSION } from '../../firmware/host/app/mod-host-api.js'
+import { STACKCHAN_HOST_API_VERSION } from '../../firmware/ports/moddable/host/app/mod-host-api.js'
 import * as Blockly from 'blockly'
 import { javascriptGenerator, Order } from 'blockly/javascript'
 import { assembleModSource, generateModSource, registerStackchanBlocks } from './blocks.mjs'
@@ -87,6 +87,7 @@ test('buildModArchive compiles a mod to a valid XS archive via wasm mcrun', asyn
     '10.1.0+stackchan.2',
     '10.1.1',
     '10.1.1+stackchan.2',
+    '10.5.0+stackchan.9',
   ]) {
     const result = inspectDeploymentCompatibility('m5stackchan-cores3', {
       chip: 'ESP32-S3',
@@ -100,6 +101,7 @@ test('buildModArchive compiles a mod to a valid XS archive via wasm mcrun', asyn
   const text = logs.join('\n')
   assert.match(text, /mcrun/, 'log should include the mcrun invocation')
   assert.match(text, /xsa/, 'log should include the xsa archive step')
+  assert.equal(detectToolsVersionMismatch(text), null, 'bundled tools must match the pinned SDK')
 })
 
 test('buildModArchive compiles generator-style output with host-module imports', async () => {
