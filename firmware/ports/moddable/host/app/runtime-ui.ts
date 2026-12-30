@@ -36,7 +36,7 @@ type RuntimeUIOptions = {
 
 type BalloonLayout = ShowBalloonOptions & { rows?: number }
 
-const BALLOON_OPTION_KEYS = ['left', 'right', 'top', 'bottom', 'width', 'height', 'font', 'tail', 'rows'] as const
+const BALLOON_OPTION_KEYS = ['left', 'right', 'top', 'bottom', 'width', 'height', 'tail', 'rows'] as const
 
 type SpeechBalloonBehavior = {
   setText?: (content: UIEffect, text: string) => void

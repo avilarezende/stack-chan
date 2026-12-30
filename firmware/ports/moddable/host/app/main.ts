@@ -93,6 +93,45 @@ function installPlatformInputBridge(): void {
   trace('[main] installed WASM button bridge\n')
 }
 
+type ScreenPixelsOut = {
+  begin?: (x: number, y: number, width: number, height: number) => void
+  end?: () => void
+  width?: number
+  height?: number
+  rotation?: number
+}
+
+/** Counts real PixelsOut.end calls (ILI9341 flush) — distinct from face/timer heartbeats. */
+function installScreenDrawHeartbeat(): void {
+  const screen = (globalThis as { screen?: ScreenPixelsOut }).screen
+  if (!screen || typeof screen.end !== 'function') {
+    trace('[ui] draw probe unavailable (no screen.end)\n')
+    return
+  }
+  if ((screen as ScreenPixelsOut & { __drawProbe?: boolean }).__drawProbe) return
+  ;(screen as ScreenPixelsOut & { __drawProbe?: boolean }).__drawProbe = true
+  let frames = 0
+  let lastBegin = { x: 0, y: 0, w: 0, h: 0 }
+  if (typeof screen.begin === 'function') {
+    const begin = screen.begin.bind(screen)
+    screen.begin = (x, y, width, height) => {
+      lastBegin = { x, y, w: width, h: height }
+      return begin(x, y, width, height)
+    }
+  }
+  const end = screen.end.bind(screen)
+  screen.end = () => {
+    frames += 1
+    if (frames === 1 || frames % 30 === 0) {
+      trace(
+        `[ui] draw end frames=${frames} begin=${lastBegin.x},${lastBegin.y},${lastBegin.w}x${lastBegin.h} screen=${screen.width ?? '?'}x${screen.height ?? '?'} rot=${screen.rotation ?? '?'}\n`,
+      )
+    }
+    return end()
+  }
+  trace('[ui] draw probe installed on screen.end\n')
+}
+
 function loadAppBehaviors(): StackchanAppBehavior[] {
   trace('[main] checking mod override\n')
   return resolveAppBehaviors(Modules, defaultBehavior, (error) => {
@@ -203,10 +242,11 @@ async function main() {
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
     {
       const locale = loadPreferences(DOMAIN.ui).language
-      const balloonFont =
-        locale === 'pt-BR' || locale === 'pt' || locale === 'en' ? 'StackchanLatin-18' : 'locale-default'
+      // Host default: pt-BR → StackchanLatin-18, ja → k8x12-12 (unchanged from 90382cc8).
+      const balloonFont = locale === 'pt-BR' ? 'StackchanLatin-18' : locale === 'zh-CN' ? 'StackchanCJK-12' : 'k8x12-12'
       trace(`[ui] locale=${locale ?? 'default'} balloonFont=${balloonFont}\n`)
     }
+    installScreenDrawHeartbeat()
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     if (Modules.has('axp2101-power-capture')) {
       const { getAxp2101Power } = Modules.importNow('axp2101-power-capture') as {

@@ -14,19 +14,19 @@ const defaultOptions = {
   left: 0,
   right: 0,
   bottom: 4,
-  height: 60,
+  height: 40,
   paddingX: 4,
-  paddingY: 4,
+  paddingY: 2,
   radius: 6,
   text: '',
-  charWidth: 14,
-  lineHeight: 28,
+  charWidth: 10,
+  lineHeight: 20,
 }
 
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-18'
+  if (locale === 'pt-BR') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 
@@ -58,9 +58,18 @@ function getTextStyle(font: string, color: number | string): PiuStyle {
   const key = `${font}:${styleColor}`
   const cached = textStyleCache.get(key)
   if (cached) return cached
-  const style = new Style({ font, color: styleColor, horizontal: 'left' })
-  textStyleCache.set(key, style)
-  return style
+  try {
+    const style = new Style({ font, color: styleColor, horizontal: 'left' })
+    textStyleCache.set(key, style)
+    return style
+  } catch (error) {
+    const message =
+      error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : String(error)
+    trace(`[ui] balloon font load failed font=${font} error=${message}\n`)
+    throw error
+  }
 }
 
 export const MultiRowBalloon = Container.template((opts: MultiRowBalloonOptions = {}) => {

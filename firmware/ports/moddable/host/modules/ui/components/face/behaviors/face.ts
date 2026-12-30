@@ -152,6 +152,7 @@ export class FaceBehavior extends Behavior {
   }
 
   onTouchEnded(container: PiuContainer) {
+    trace('[ui] face touch ended\n')
     container.bubble('onFaceTouch')
   }
 

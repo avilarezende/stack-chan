@@ -37,6 +37,7 @@ export async function openLocalWake(
   let feeding = true
   let frames = 0
   let lastHeartbeat = 0
+  let detectChecks = 0
   const owner = {
     close() {
       if (!closing) {
@@ -101,11 +102,21 @@ export async function openLocalWake(
           return
         }
         frames += 1
+        detectChecks += 1
         if (frames - lastHeartbeat >= HEARTBEAT_FRAMES) {
           lastHeartbeat = frames
-          wakeLog(`[wake] heartbeat frames=${frames} bytes=${bytes.byteLength}\n`)
+          let peak = 0
+          for (let i = 0; i + 1 < bytes.byteLength; i += 2) {
+            let sample = bytes[i] | (bytes[i + 1] << 8)
+            if (sample >= 0x8000) sample -= 0x10000
+            const abs = sample < 0 ? -sample : sample
+            if (abs > peak) peak = abs
+          }
+          // WakeNet has no public score API; peak PCM is a stand-in that mic energy reaches detect().
+          wakeLog(`[wake] heartbeat frames=${frames} checks=${detectChecks} bytes=${bytes.byteLength} peak=${peak}\n`)
         }
         if (detected) {
+          wakeLog(`[wake] detect hit frames=${frames} checks=${detectChecks}\n`)
           feeding = false
           onWake()
         }

@@ -2,33 +2,20 @@ import * as DefaultBehavior from 'app-default-behavior/on-context-created'
 import { cameraFollowEnabled, startFaceFollow } from 'camera-face-follow'
 import { defineMod } from 'mod-kit'
 import Modules from 'modules'
-import Preference from 'preference'
 import { startGeminiLive } from 'ptbr-gemini-live'
 import { wakeWordEnabled, wakeWordPhrase } from 'ptbr-gemini-wake'
 import * as Voice from 'stackchan/voice'
-import Timer from 'timer'
-
-// Latin-18 is the last balloon font verified to finish startup on generic CoreS3
-// after WakeNet. Larger sizes (24/32) abort with "invalid size" before behaviors ready.
-const BALLOON_FONT = 'StackchanLatin-18'
-const BALLOON = { font: BALLOON_FONT }
 
 function readConfig() {
   return Modules.has('mod/config') ? Modules.importNow('mod/config') : {}
 }
 
-function ensurePtBrLanguage() {
-  try {
-    if (Preference.get('ui', 'language') !== 'pt-BR') Preference.set('ui', 'language', 'pt-BR')
-  } catch {
-    // Preference storage is optional; balloon font is still forced below.
-  }
-}
-
 function showBalloon(context, text) {
   if (context.lifecycle.closed) return
   try {
-    context.ui.showBalloon(text, BALLOON)
+    // Use the host default balloon font for the active locale (same as 90382cc8).
+    // Forcing StackchanLatin-18 / pt-BR preference correlated with black LCD reports.
+    context.ui.showBalloon(text)
   } catch (error) {
     const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : error
     const stack = error && typeof error === 'object' && typeof error.stack === 'string' ? error.stack : ''
@@ -39,8 +26,6 @@ function showBalloon(context, text) {
 
 export default defineMod({
   async setup(context, options) {
-    ensurePtBrLanguage()
-
     if (typeof DefaultBehavior.setupDefaultBehavior === 'function') {
       await DefaultBehavior.setupDefaultBehavior(context, options)
     } else {
@@ -109,10 +94,7 @@ export default defineMod({
           detector = undefined
           return
         }
-        // Let the face paint at least one frame before the first balloon Style load.
-        Timer.set(() => {
-          showBalloon(context, `Diga "${wakeWordPhrase(wakeConfig)}"`)
-        }, 500)
+        showBalloon(context, `Diga "${wakeWordPhrase(wakeConfig)}"`)
       } catch (error) {
         detector = undefined
         const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : error
@@ -240,10 +222,7 @@ export default defineMod({
       })
     }
 
-    // Defer wake/mic open until after setup returns so Piu can paint the face and
-    // process touch before AudioIn+WakeNet callbacks contend for the XS thread.
-    Timer.set(() => {
-      void startListening()
-    }, 0)
+    // Same as 90382cc8: open wake during setup (acquire-first host path kept).
+    await startListening()
   },
 })

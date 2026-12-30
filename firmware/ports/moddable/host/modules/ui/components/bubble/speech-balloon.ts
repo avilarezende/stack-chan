@@ -23,11 +23,11 @@ let bubbleSkinCache: Map<string, PiuSkin> | null = null
 let textStyleCache: Map<string, PiuStyle> | null = null
 
 const defaultOptions = {
-  left: 12,
-  right: 12,
-  bottom: 10,
-  minHeight: 80,
-  paddingX: 16,
+  left: 16,
+  right: 16,
+  bottom: 12,
+  minHeight: 56,
+  paddingX: 18,
   paddingY: 10,
   text: 'Hello from Stack-chan',
 }
@@ -35,9 +35,7 @@ const defaultOptions = {
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  // Latin-18 is the proven CoreS3 balloon size after WakeNet; 24/32 abort with
-  // "invalid size" under the same post-model heap pressure on generic CoreS3.
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-18'
+  if (locale === 'pt-BR') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 
@@ -100,9 +98,18 @@ function getTextStyle(font: string, color: number | string): PiuStyle {
   const key = `${font}:${styleColor}`
   const cached = textStyleCache.get(key)
   if (cached) return cached
-  const style = new Style({ font, color: styleColor, horizontal: 'left' })
-  textStyleCache.set(key, style)
-  return style
+  try {
+    const style = new Style({ font, color: styleColor, horizontal: 'left' })
+    textStyleCache.set(key, style)
+    return style
+  } catch (error) {
+    const message =
+      error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : String(error)
+    trace(`[ui] balloon font load failed font=${font} error=${message}\n`)
+    throw error
+  }
 }
 
 type BubbleTextureRegion = {
@@ -157,8 +164,7 @@ export const SpeechBalloon = Container.template((opts: BalloonOptions = {}) => {
   const tail = resolveTail(opts)
 
   const style = getTextStyle(o.font, '#000')
-  const measured = style.measure('Mg')
-  const lineHeight = Math.max(1, measured && typeof measured.height === 'number' ? measured.height : 18)
+  const lineHeight = Math.max(1, style.measure('Mg').height ?? 0)
   const fixedHeight = opts.height ?? (rowCount ? Math.max(minHeight, paddingY * 2 + lineHeight * rowCount) : undefined)
   let background: WithSkin | null = null
   let bodyText: PiuText | null = null
@@ -196,9 +202,7 @@ export const SpeechBalloon = Container.template((opts: BalloonOptions = {}) => {
         continue
       }
       const candidate = line + ch
-      const next = style.measure(candidate)
-      const nextWidth = next && typeof next.width === 'number' ? next.width : 0
-      if (nextWidth <= widthLimit) {
+      if ((style.measure(candidate).width ?? 0) <= widthLimit) {
         line = candidate
         continue
       }

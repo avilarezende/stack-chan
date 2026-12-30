@@ -129,7 +129,13 @@ void xs_stackchan_wakenet_chunk_samples(xsMachine *the)
 static bool wakeDetectFrame(void *context, int16_t *samples)
 {
 	WakeNet *wake = context;
-	return wake->iface->detect(wake->detector, samples) == WAKENET_DETECTED;
+	/* detect() returns wakenet_state_t (0=none, 1=detected, -1=channel verified). */
+	int state = wake->iface->detect(wake->detector, samples);
+	if (state != WAKENET_NO_DETECT) {
+		modLog("wake detect state");
+		modLogInt(state);
+	}
+	return state == WAKENET_DETECTED;
 }
 
 void xs_stackchan_wakenet_detect(xsMachine *the)
