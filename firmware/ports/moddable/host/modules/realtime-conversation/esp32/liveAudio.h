@@ -14,6 +14,7 @@ typedef struct {
 	unsigned outputIdleMs, silenceMs, maxSilenceMs, sourceSamples;
 	unsigned requestedRate, requestedChannels, sourceFrameBytes;
 	unsigned audibleMs;
+	unsigned rxChunks, rxChunkBytes, rxGapMs, maxRxGapMs, bufferedMs;
 } LiveAudioStats;
 
 int liveAudioPrepare(LiveAudio **audio, esp_webrtc_media_provider_t *provider);

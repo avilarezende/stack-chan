@@ -168,7 +168,7 @@
       ],
       "defines": {
         "liveaudio": {
-          "prefill": 300
+          "prefill": 400
         }
       }
     },

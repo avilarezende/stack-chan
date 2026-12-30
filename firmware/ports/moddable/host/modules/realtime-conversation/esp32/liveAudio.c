@@ -103,7 +103,8 @@ static int stopCueSample(unsigned frame)
 }
 #define DMA_BLOCKS 3
 #define CAPTURE_BYTES 6400
-#define PLAYBACK_BYTES (400 * SAMPLES_PER_MS * 2)
+/* Keep headroom above prefill so bursty Opus decode does not underrun immediately. */
+#define PLAYBACK_BYTES (800 * SAMPLES_PER_MS * 2)
 #define PLAYBACK_BLOCK_MS 10
 #define PLAYBACK_IDLE_MS 500
 #if defined(MODDEF_LIVEAUDIO_PREFILL) && MODDEF_LIVEAUDIO_PREFILL
@@ -134,6 +135,7 @@ struct LiveAudio {
 	/* Zero until the WebRTC capture callback has passed a frame through the gate. */
 	atomic_uint inputReadySinceMs;
 	atomic_uint audibleMs;
+	atomic_uint rxChunks, rxChunkBytes, rxGapMs, maxRxGapMs, lastRxAtMs;
 	atomic_int error;
 	bool taskStarted, txEnabled, rxEnabled;
 	uint32_t pts;
@@ -203,6 +205,16 @@ static int renderWrite(audio_render_handle_t h, av_render_audio_frame_t *frame)
 {
 	LiveAudio *a = h;
 	int offset = 0;
+	unsigned nowMs = (unsigned)(esp_timer_get_time() / 1000);
+	unsigned lastRx = atomic_load(&a->lastRxAtMs);
+	if (lastRx) {
+		unsigned gap = nowMs - lastRx;
+		atomic_store(&a->rxGapMs, gap);
+		if (gap > atomic_load(&a->maxRxGapMs)) atomic_store(&a->maxRxGapMs, gap);
+	}
+	atomic_store(&a->lastRxAtMs, nowMs);
+	atomic_fetch_add(&a->rxChunks, 1);
+	atomic_store(&a->rxChunkBytes, frame->size);
 	while (offset < frame->size && !atomic_load(&a->stopping)) {
 		bool flushing = atomic_load(&a->flushing);
 		LiveRenderAction action = liveRenderAction(atomic_load(&a->playbackStop), flushing, atomic_load(&a->discardPending));
@@ -530,6 +542,11 @@ void liveAudioStats(LiveAudio *a, LiveAudioStats *s)
 	*s = (LiveAudioStats){atomic_load(&a->captured), atomic_load(&a->rendered), atomic_load(&a->underruns),
 		atomic_load(&a->overruns), atomic_load(&a->micLevel), atomic_load(&a->cleanLevel), atomic_load(&a->referenceLevel), atomic_load(&a->outputIdleMs), atomic_load(&a->silenceMs), atomic_load(&a->maxSilenceMs), atomic_load(&a->sourceSamples), atomic_load(&a->requestedRate), atomic_load(&a->requestedChannels), atomic_load(&a->sourceFrameBytes)};
 	s->audibleMs = atomic_load(&a->audibleMs);
+	s->rxChunks = atomic_load(&a->rxChunks);
+	s->rxChunkBytes = atomic_load(&a->rxChunkBytes);
+	s->rxGapMs = atomic_load(&a->rxGapMs);
+	s->maxRxGapMs = atomic_load(&a->maxRxGapMs);
+	s->bufferedMs = a->output ? (unsigned)(xStreamBufferBytesAvailable(a->output) / (2 * SAMPLES_PER_MS)) : 0;
 }
 
 void xs_io_audio_levels(xsMachine *the) {

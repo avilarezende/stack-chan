@@ -171,7 +171,7 @@ static void scheduler(const char *name, media_lib_thread_cfg_t *cfg)
 {
 	/* Opus encoding and RTP sends can delay inbound RTP long enough to starve playback. */
 	if (!strcmp(name, "pc_task")) { cfg->stack_size = 25 * 1024; cfg->priority = 20; cfg->core_id = 1; }
-	else if (!strcmp(name, "Adec")) { cfg->stack_size = 40 * 1024; cfg->priority = 19; cfg->core_id = 0; }
+	else if (!strcmp(name, "Adec")) { cfg->stack_size = 40 * 1024; cfg->priority = 21; cfg->core_id = 0; }
 	else if (!strcmp(name, "pc_send")) {
 		cfg->priority = 19;
 		cfg->core_id = 1;
@@ -226,9 +226,9 @@ static void worker(void *ctx)
 		if ((err = esp_capture_start(provider.capture))) goto done;
 		goto running;
 	}
-	esp_peer_default_cfg_t peer = {.agent_recv_timeout = t->gemini ? 20 : t->deferredMedia ? 100 : 500,
+	esp_peer_default_cfg_t peer = {.agent_recv_timeout = t->gemini ? 50 : t->deferredMedia ? 100 : 500,
 		.ice_use_lite_mode = false, .tcp_support = t->deferredMedia,
-		.rtp_cfg = {.audio_recv_jitter = {.cache_size = 32768}, .send_pool_size = 32768, .send_queue_num = 64}};
+		.rtp_cfg = {.audio_recv_jitter = {.cache_size = 49152}, .send_pool_size = 32768, .send_queue_num = 64}};
 	esp_webrtc_cfg_t cfg = {
 		.peer_cfg = {.audio_info = {.codec = ESP_PEER_AUDIO_CODEC_OPUS, .sample_rate = 16000, .channel = 1},
 			.audio_dir = ESP_PEER_MEDIA_DIR_SEND_RECV, .video_dir = ESP_PEER_MEDIA_DIR_NONE,
@@ -625,6 +625,11 @@ void xs_live_transport_stats(xsMachine *the)
 	STAT("outputIdleMs", stats.outputIdleMs);
 	STAT("silenceMs", stats.silenceMs);
 	STAT("maxSilenceMs", stats.maxSilenceMs);
+	STAT("rxChunks", stats.rxChunks);
+	STAT("rxChunkBytes", stats.rxChunkBytes);
+	STAT("rxGapMs", stats.rxGapMs);
+	STAT("maxRxGapMs", stats.maxRxGapMs);
+	STAT("bufferedMs", stats.bufferedMs);
 	STAT("freeHeap", heap_caps_get_free_size(MALLOC_CAP_8BIT));
 	STAT("freeInternalHeap", heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 	STAT("freePsram", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
