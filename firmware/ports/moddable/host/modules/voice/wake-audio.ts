@@ -20,7 +20,8 @@ const HEARTBEAT_FRAMES = 50
 
 function wakeLog(message: string) {
   // Moddable provides `trace`; Node unit tests do not — never throw from diagnostics.
-  if (typeof globalThis.trace === 'function') globalThis.trace(message)
+  const log = (globalThis as { trace?: (...messages: (string | number | boolean)[]) => void }).trace
+  if (typeof log === 'function') log(message)
 }
 
 /** Standby receives only local PCM. Its owner cannot stream to the new conversation. */

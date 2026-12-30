@@ -355,13 +355,7 @@ assert(
 )
 
 // Device-like smoke: render loop keeps ticking and face touch bubbles to the app.
-const interactionFace = new SimpleFace({ intervalMs: 33 }) as PiuNode & {
-  bubble?: (id: string) => void
-}
-const bubbled: string[] = []
-interactionFace.bubble = (id) => {
-  bubbled.push(id)
-}
+const interactionFace = new SimpleFace({ intervalMs: 33 }) as PiuNode
 const interactionBehavior = interactionFace.behavior as {
   onCreate?: (node: PiuNode) => void
   onDisplaying?: (node: PiuNode) => void
@@ -377,7 +371,13 @@ for (let i = 0; i < 60; i++) {
   interactionMoved ||= topOf(interactionFace) !== interactionTop
 }
 assert(interactionMoved, 'face render loop should keep updating after display')
-interactionBehavior.onTouchEnded?.(interactionFace)
+const bubbled: string[] = []
+const touchProbe = {
+  bubble(id: string) {
+    bubbled.push(id)
+  },
+}
+interactionBehavior.onTouchEnded?.(touchProbe as unknown as PiuNode)
 equal(bubbled[0], 'onFaceTouch', 'face touch should bubble onFaceTouch for the app layer')
 
 trace('@@STACKCHAN_TEST:PASS@@\n')
