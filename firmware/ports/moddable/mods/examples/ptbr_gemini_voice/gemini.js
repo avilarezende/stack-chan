@@ -41,6 +41,10 @@ export function webrtcUrl(interactionId) {
   return `${BASE}/interactions/${encodeURIComponent(interactionId)}:webrtc`
 }
 
+export function isGeminiQuotaFailure(status, body) {
+  return status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(String(body ?? ''))
+}
+
 export function authHeaders(apiKey) {
   return {
     'Content-Type': 'application/json',

@@ -4,6 +4,7 @@ import {
   GEMINI_LIVE_LANGUAGE,
   GEMINI_LIVE_MODEL,
   interactionRequest,
+  isGeminiQuotaFailure,
   readAnswerSdp,
   readInteractionId,
   webrtcRequest,
@@ -17,6 +18,12 @@ test('Gemini Live request stays on the free-tier WebRTC model and Portuguese voi
   assert.equal(body.generation_config.speech_config[0].language, GEMINI_LIVE_LANGUAGE)
   assert.match(body.system_instruction, /Alfred/)
   assert.match(body.system_instruction, /português do Brasil/)
+})
+
+test('Gemini Live quota failures are recognized from status or error text', () => {
+  assert.equal(isGeminiQuotaFailure(429, ''), true)
+  assert.equal(isGeminiQuotaFailure(403, 'RESOURCE_EXHAUSTED'), true)
+  assert.equal(isGeminiQuotaFailure(500, 'temporary'), false)
 })
 
 test('WebRTC signaling helpers read the documented Gemini Live fields', () => {

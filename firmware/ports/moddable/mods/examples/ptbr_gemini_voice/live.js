@@ -8,6 +8,7 @@ import {
   GEMINI_LIVE_VOICE,
   interactionRequest,
   interactionsUrl,
+  isGeminiQuotaFailure,
   readAnswerSdp,
   readInteractionId,
   webrtcRequest,
@@ -23,7 +24,11 @@ async function postJson(url, apiKey, body) {
   })
   const text = await response.text()
   if (response.status < 200 || response.status >= 300) {
-    throw new Error(`Gemini Live HTTP ${response.status}`)
+    const quota = isGeminiQuotaFailure(response.status, text)
+    trace(`[gemini] http ${response.status}${quota ? ' quota' : ''}\n`)
+    const error = new Error(quota ? 'Gemini free quota exceeded' : `Gemini Live HTTP ${response.status}`)
+    error.quota = quota
+    throw error
   }
   return text ? JSON.parse(text) : {}
 }
@@ -56,11 +61,19 @@ export async function startGeminiLive(robot, settings) {
   let statsTimer
   let lastCaptured = 0
   let lastRendered = 0
+  let lastEncoded = 0
+  let lastMessages = 0
+  let lastUnderruns = 0
+  let lastRxChunks = 0
   let lastStatsAt = Date.now()
+  let lastRxAt = 0
+  let watchdogTimer
 
   function stopStats() {
     if (statsTimer !== undefined) Timer.clear(statsTimer)
+    if (watchdogTimer !== undefined) Timer.clear(watchdogTimer)
     statsTimer = undefined
+    watchdogTimer = undefined
   }
 
   function logStats(reason) {
@@ -69,15 +82,42 @@ export async function startGeminiLive(robot, settings) {
     const elapsed = Math.max(1, now - lastStatsAt) / 1000
     const captured = Number(stats.capturedSamples ?? 0)
     const rendered = Number(stats.renderedSamples ?? 0)
+    const encoded = Number(stats.encodedFrames ?? 0)
+    const messages = Number(stats.dataMessages ?? 0)
+    const rxChunks = Number(stats.rxChunks ?? 0)
+    const underruns = Number(stats.underruns ?? 0)
+    if (rendered > lastRendered || messages > lastMessages || rxChunks > lastRxChunks) lastRxAt = now
+    const quietMs = lastRxAt ? now - lastRxAt : now - lastStatsAt
     trace(
       `[gemini] ${reason} connected=${connected ? 1 : 0} micFps=${((captured - lastCaptured) / 160 / elapsed).toFixed(1)} ` +
-        `rxBps=${(((rendered - lastRendered) * 2) / elapsed).toFixed(0)} inRate=${stats.requestedRate ?? 16000} ` +
-        `outRate=16000 underruns=${stats.underruns ?? 0} overruns=${stats.overruns ?? 0} ` +
-        `heap=${stats.freeHeap ?? 'na'} internal=${stats.freeInternalHeap ?? 'na'} psram=${stats.freePsram ?? 'na'}\n`,
+        `micLevel=${stats.micLevel ?? 0} cleanLevel=${stats.cleanLevel ?? 0} ` +
+        `txFps=${((encoded - lastEncoded) / elapsed).toFixed(1)} txBps=${(((encoded - lastEncoded) * Number(stats.sourceFrameBytes ?? 0)) / elapsed).toFixed(0)} ` +
+        `rxBps=${(((rendered - lastRendered) * 2) / elapsed).toFixed(0)} rxChunks=${rxChunks - lastRxChunks} ` +
+        `rxBytes=${stats.rxChunkBytes ?? 0} rxGapMs=${stats.rxGapMs ?? 0} maxRxGapMs=${stats.maxRxGapMs ?? 0} ` +
+        `bufferedMs=${stats.bufferedMs ?? 0} quietMs=${quietMs} events=${messages} ` +
+        `inRate=${stats.requestedRate ?? 16000} outRate=16000 underruns=${underruns}(+${underruns - lastUnderruns}) ` +
+        `overruns=${stats.overruns ?? 0} heap=${stats.freeHeap ?? 'na'} internal=${stats.freeInternalHeap ?? 'na'} ` +
+        `psram=${stats.freePsram ?? 'na'}\n`,
     )
     lastCaptured = captured
     lastRendered = rendered
+    lastEncoded = encoded
+    lastMessages = messages
+    lastUnderruns = underruns
+    lastRxChunks = rxChunks
     lastStatsAt = now
+  }
+
+  function armWatchdog() {
+    if (watchdogTimer !== undefined) Timer.clear(watchdogTimer)
+    watchdogTimer = Timer.repeat(() => {
+      if (closed || !connected) return
+      const quietMs = Date.now() - lastRxAt
+      if (quietMs < 45000) return
+      trace(`[gemini] watchdog no server audio or events for ${quietMs}ms\n`)
+      settings.onError?.('O Gemini não respondeu. Voltando a escutar.')
+      void session.close().then(() => settings.onClosed?.())
+    }, 5000)
   }
 
   const session = {
@@ -110,17 +150,26 @@ export async function startGeminiLive(robot, settings) {
         if (event.type === 'message') {
           try {
             const message = JSON.parse(event.data)
-            if (message.event_type === 'interaction.connected') {
+            const kind = message.event_type ?? message.type ?? 'unknown'
+            const detail = message.error?.code ?? message.error?.status ?? message.code ?? ''
+            trace(`[gemini] event ${kind}${detail ? ` ${detail}` : ''}\n`)
+            lastRxAt = Date.now()
+            if (kind === 'interaction.connected' || kind === 'setupComplete') {
               connected = true
               transport.setMuted(false)
               trace('[gemini] connected\n')
               stopStats()
+              lastRxAt = Date.now()
               statsTimer = Timer.repeat(() => logStats('stats'), 1000)
+              armWatchdog()
               settings.onConnected?.()
-            } else if (message.event_type === 'output.transcript.delta' && message.text) {
+            } else if (kind === 'output.transcript.delta' && message.text) {
               settings.onTranscript?.(message)
-            } else if (message.event_type === 'error') {
-              settings.onError?.(message.error?.message ?? 'Gemini Live error')
+            } else if (kind === 'error' || kind === 'goAway' || message.error) {
+              const text = message.error?.message ?? message.reason ?? 'Gemini Live error'
+              const quota = /RESOURCE_EXHAUSTED|quota|429|rate/i.test(`${detail} ${text}`)
+              if (quota) trace('[gemini] quota exceeded\n')
+              settings.onError?.(quota ? 'Cota gratuita do Gemini esgotada' : text)
             }
           } catch (error) {
             settings.onError?.(String(error))
