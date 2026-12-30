@@ -33,6 +33,10 @@ try {
   usesWebRtc = Boolean(manifest) && isCoreS3 && manifestUsesWebRtc(manifest, platformName)
   const solutionDirectory = usesWebRtc ? prepareWebRtcSolution() : undefined
   if (solutionDirectory) subprocessEnvironment = { ...subprocessEnvironment, ESP_WEBRTC_SOLUTION: solutionDirectory }
+  if (platformName === 'm5stack_cores3') {
+    const { prepareWakeWordModel } = await import('./prepare-wakeword-model.mjs')
+    await prepareWakeWordModel()
+  }
   if (manifest && isCoreS3) {
     const modeArgs = args.filter((arg) => ['-d', '-dn', '-dl', '-dx', '-i'].includes(arg))
     const mode = modeArgs.some((arg) => arg !== '-i') ? 'debug' : modeArgs.includes('-i') ? 'instrument' : 'release'

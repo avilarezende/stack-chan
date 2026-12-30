@@ -119,6 +119,9 @@ export function buildFirmwareBundleTarget(
   const target = resolveFirmwareBundleTarget(name)
   const realtime = ['m5stack_cores3', 'm5stackchan_cores3'].includes(target.name)
   const solutionDirectory = realtime ? prepareWebRtcSolution({ outputDirectory }) : undefined
+  if (target.name === 'm5stack_cores3') {
+    runCommand('node', [path.join(firmwareDirectory, 'scripts', 'prepare-wakeword-model.mjs')], firmwareDirectory)
+  }
   const sourceDirectory = Array.isArray(target.sdkconfigSource)
     ? path.join(moddableDirectory, ...target.sdkconfigSource)
     : target.sdkconfigSource

@@ -3,6 +3,8 @@ import { cameraFollowEnabled, startFaceFollow } from 'camera-face-follow'
 import { defineMod } from 'mod-kit'
 import Modules from 'modules'
 import { startGeminiLive } from 'ptbr-gemini-live'
+import { wakeWordEnabled, wakeWordPhrase } from 'ptbr-gemini-wake'
+import * as Voice from 'stackchan/voice'
 
 function readConfig() {
   return Modules.has('mod/config') ? Modules.importNow('mod/config') : {}
@@ -21,10 +23,18 @@ export default defineMod({
     const live = config.geminiLive ?? {}
     const apiKey =
       typeof live.apiKey === 'string' && live.apiKey.trim() ? live.apiKey.trim() : options.config.ai?.token?.trim()
+    const wakeConfig = {
+      wake: {
+        enabled: options.config.wake?.enabled ?? config.wake?.enabled,
+        model: options.config.wake?.model ?? config.wake?.model,
+      },
+    }
 
     let session
     let talking = false
     let muted = false
+    let detector
+    let wakeOn = wakeWordEnabled(wakeConfig)
     const follow = context.camera
       ? startFaceFollow(context, {
           enabled: cameraFollowEnabled(options.config),
@@ -37,8 +47,50 @@ export default defineMod({
           },
         })
       : undefined
+
+    async function stopListening() {
+      const current = detector
+      detector = undefined
+      if (current) await current.close()
+    }
+
+    async function startListening() {
+      if (!wakeOn || talking || detector || context.lifecycle.closed) return
+      const microphone = context.audio.microphone
+      const speaker = context.audio.speaker
+      const support = Voice.getWakeWordSupport?.(microphone, speaker)
+      if (!support) return
+      try {
+        detector = await support.openDetector(
+          () => {
+            void onWake()
+          },
+          { isCurrent: () => wakeOn && !talking && !context.lifecycle.closed },
+          () => {
+            detector = undefined
+            if (!context.lifecycle.closed) context.ui.showBalloon('Palavra de ativação indisponível')
+          },
+        )
+        if (detector && 'status' in detector) {
+          detector = undefined
+          return
+        }
+        if (!context.lifecycle.closed) context.ui.showBalloon(`Diga “${wakeWordPhrase(wakeConfig)}”`)
+      } catch {
+        detector = undefined
+        if (!context.lifecycle.closed) context.ui.showBalloon('Palavra de ativação indisponível')
+      }
+    }
+
+    async function onWake() {
+      if (!wakeOn || talking) return
+      await stopListening()
+      await startConversation()
+    }
+
     context.lifecycle.onClose(async () => {
       follow?.close()
+      await stopListening()
       await session?.close()
     })
 
@@ -50,6 +102,7 @@ export default defineMod({
       context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
       if (current) await current.close()
       if (!context.lifecycle.closed) context.ui.showBalloon('Conversa encerrada')
+      await startListening()
     }
 
     async function startConversation() {
@@ -57,10 +110,12 @@ export default defineMod({
         context.ui.showBalloon('Defina a chave Gemini em ai.token')
         talking = false
         context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
+        await startListening()
         return
       }
       talking = true
       follow?.pause()
+      await stopListening()
       context.ui.showBalloon('Conectando ao Alfred...')
       try {
         session = await startGeminiLive(context, {
@@ -91,6 +146,7 @@ export default defineMod({
         talking = false
         context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
         context.ui.showBalloon(`Falha na conversa: ${error.message ?? error}`)
+        await startListening()
       }
     }
 
@@ -116,6 +172,18 @@ export default defineMod({
         context.ui.drawer.setDrawerButtonState('ptbr-gemini:mute', muted)
       },
     })
+    context.ui.drawer.addDrawerButton({
+      key: 'ptbr-gemini:wake',
+      label: 'Palavra de ativação',
+      kind: 'toggle',
+      initialState: wakeOn,
+      callback() {
+        wakeOn = !wakeOn
+        context.ui.drawer.setDrawerButtonState('ptbr-gemini:wake', wakeOn)
+        if (!wakeOn) return stopListening()
+        if (!talking) return startListening()
+      },
+    })
     if (follow) {
       context.ui.drawer.addDrawerButton({
         key: 'ptbr-gemini:follow',
@@ -128,5 +196,7 @@ export default defineMod({
         },
       })
     }
+
+    await startListening()
   },
 })

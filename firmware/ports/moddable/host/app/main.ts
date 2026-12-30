@@ -9,6 +9,7 @@ import { type BootWiFiRecoveryStatus, startHostBootServices } from 'boot-service
 import type { Button, StackchanContext } from 'capabilities'
 import { createStackchanContext, getHostDeviceEnvironment } from 'compose'
 import { DOMAIN } from 'consts'
+import { applyDisplayBrightness } from 'display-brightness'
 import { type StackchanDockRuntime, startStackchanDock } from 'dock'
 import { prepareExperimentalMiniApps, registerExperimentalMiniApps } from 'experimental-mini-app-loader'
 import { initializeLocalization } from 'localization'
@@ -157,6 +158,7 @@ async function main() {
     if (dockRuntime) trace('[main] Stackchan Dock started\n')
     installPlatformInputBridge()
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
+    applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     applyTimezone(loadPreferences(DOMAIN.time).timezone)
 
     trace('[main] loading app behaviors\n')

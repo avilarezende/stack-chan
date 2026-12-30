@@ -27,7 +27,10 @@
     "esp32/m5stack_cores3": {
       "modules": {
         "stackchan/voice": "./index",
-        "stackchan/voice/available-conversations": "./available-conversations"
+        "stackchan/voice/available-conversations": "./available-conversations",
+        "stackchan/voice/wake-audio": "./wake-audio",
+        "stackchan/voice/wake-provider": "./wake-provider",
+        "stackchan/voice/wake-conversation": "./wake-conversation"
       }
     },
     "esp32/m5stackchan_cores3": {

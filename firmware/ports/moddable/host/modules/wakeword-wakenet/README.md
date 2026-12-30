@@ -1,7 +1,8 @@
 # Opt-in M5StackChan CoreS3 wake-word detector
 
 This local detector recognizes “Hi, Stack Chan” (ハイ、スタック・チャン) with
-Espressif's factory model, not an arbitrary registered phrase. It does not open
+Espressif's factory model. A different WakeNet phrase needs a rebuilt host
+resource; the runtime does not register an arbitrary spoken phrase. It does not open
 a microphone, record audio, start network requests, or manage conversation
 state. Standard firmware does not import it or bundle model data.
 

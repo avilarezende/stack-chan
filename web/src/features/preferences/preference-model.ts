@@ -6,6 +6,7 @@ export const PREFERENCE_KEYS = [
   'driver.offsetTilt',
   'ui.type',
   'ui.language',
+  'ui.brightness',
   'tts.type',
   'tts.host',
   'tts.port',
@@ -17,6 +18,8 @@ export const PREFERENCE_KEYS = [
   'ai.token',
   'ai.context',
   'camera.follow',
+  'wake.enabled',
+  'wake.model',
   'mcp.token',
 ] as const
 
@@ -31,6 +34,7 @@ export const DEFAULT_PREFERENCES: PreferenceValues = {
   'driver.offsetTilt': '0',
   'ui.type': 'simple',
   'ui.language': 'ja',
+  'ui.brightness': '100',
   'tts.type': 'voicevox',
   'tts.host': '',
   'tts.port': '',
@@ -42,6 +46,8 @@ export const DEFAULT_PREFERENCES: PreferenceValues = {
   'ai.token': '',
   'ai.context': '',
   'camera.follow': 'off',
+  'wake.enabled': 'on',
+  'wake.model': 'hi-stack-chan',
   'mcp.token': '',
 }
 

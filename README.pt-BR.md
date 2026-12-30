@@ -75,7 +75,22 @@ Para o CoreS3 genérico, compile o MOD com `-p esp32/m5stack_cores3`. `npm run m
 
 No Windows, o mesmo comando vale se o ambiente Moddable estiver instalado. Sem o SDK, use o instalador web oficial para o host e grave o MOD quando o `.xsa` estiver disponível nos artefatos.
 
-Abra o menu e escolha **Falar com Alfred**.
+Abra o menu e escolha **Falar com Alfred**. A palavra de ativação local também inicia a conversa. O modelo incluso reconhece **Hi, Stack Chan**. A frase **Alfred, meu filho** ainda não tem modelo WakeNet para este host.
+
+Enquanto espera, o microfone fica só no aparelho. Ao detectar a frase, o detector solta o microfone e só então o Gemini Live começa. Durante a conversa a escuta fica pausada e volta quando a sessão termina. O botão **Palavra de ativação** e a preferência `wake.enabled` ligam ou desligam isso.
+
+### Trocar o modelo e treinar “Alfred, meu filho”
+
+O host carrega um único recurso WakeNet empacotado em `firmware/ports/moddable/dist/wakeword-model/stackchan-wakenet-v247.bin`. Para outra frase:
+
+1. Treine um modelo WakeNet 9 compatível com ESP-SR 2.4.7, ou um modelo microWakeWord. O microWakeWord é o caminho usado pelo ESPHome, mas este firmware ainda não executa `.tflite`.
+2. Para WakeNet, o pacote precisa dos três arquivos `wn9_index`, `wn9_data` e `_MODEL_INFO_`, no mesmo envelope de `scripts/package-wakeword-model.mjs`.
+3. Atualize `WAKE_MODEL_NAME`, o tamanho e o CRC em `host/modules/wakeword-wakenet/model-format.h`, recompile o host `m5stack_cores3` e grave de novo `xs_esp32.bin`.
+4. Grave `wake.model` com o identificador do modelo. O MOD só troca a frase mostrada; o detector continua sendo o modelo gravado no host.
+
+O treino microWakeWord de “Alfred, meu filho” pede amostras da frase, ruído de fundo e o treinador do projeto `micro-wake-word`. A saída é um `.tflite` mais um JSON. Esse arquivo não pode ser gravado no lugar do modelo WakeNet atual.
+
+A Espressif também oferece modelo WakeNet personalizado sob encomenda. Não há modelo de fábrica para “Alfred, meu filho” no ESP-SR 2.4.7.
 
 ### Modelo e plano gratuito
 
@@ -96,6 +111,12 @@ npm run mod -- mods/examples/camera_face_follow/manifest.json
 ```
 
 A detecção é local e aproximada (região de pele em fotos 160×120). Os olhos na tela acompanham a pessoa. Sem servos, o pescoço não se move.
+
+## Tela
+
+O CoreS3 genérico não reduz o brilho sozinho. Não há leitura do sensor de luz ambiente, nem desligamento por inatividade. O IMU `fallenBackward` só muda a emoção do rosto. O brilho padrão é 100% e a preferência `ui.brightness` só altera esse nível quando você grava um valor.
+
+No build anterior, o boot loop da câmera reiniciava o aparelho cerca de três vezes por minuto, e cada reset apaga a tela. Depois de gravar este host e o MOD, a tela deve permanecer acesa se o boot loop tiver parado.
 
 ## O que o CI verifica
 

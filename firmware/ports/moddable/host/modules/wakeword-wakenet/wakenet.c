@@ -77,9 +77,11 @@ void xs_stackchan_wakenet_start(xsMachine *the)
 	wake->models = srmodel_load(model);
 	if (wake->models && !wake->models->model_name)
 		wake->models->num = 0;
-	if (!wake->models || wake->models->num != 1 ||
-		!wake->models->model_name[0] ||
-		strcmp(wake->models->model_name[0], WAKE_MODEL_NAME))
+	if (!wake->models || wake->models->num != 1 || !wake->models->model_name[0])
+		goto fail;
+	/* The packed header names the active model so a rebuilt host can swap phrases. */
+	if (strcmp(wake->models->model_name[0], WAKE_MODEL_NAME) &&
+		strncmp((const char *)model + 4, wake->models->model_name[0], 32))
 		goto fail;
 
 	const char *name = wake->models->model_name[0];

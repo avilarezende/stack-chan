@@ -180,6 +180,15 @@ export function PreferencesPage() {
                 { value: 'off', label: 'オフ' },
                 { value: 'on', label: 'オン' },
               ])}
+              {selectField('ui.brightness', '画面の明るさ', [
+                { value: '100', label: '100%' },
+                { value: '70', label: '70%' },
+                { value: '40', label: '40%' },
+              ])}
+              {selectField('wake.enabled', 'ウェイクワード', [
+                { value: 'on', label: 'オン' },
+                { value: 'off', label: 'オフ' },
+              ])}
             </>
           )}
           {section(

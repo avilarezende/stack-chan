@@ -59,7 +59,8 @@
       "./context-scope",
       "./mod-conversation",
       "./mod-host-api",
-      "./realtime-qos"
+      "./realtime-qos",
+      "./display-brightness"
     ],
     "startup-splash": "../modules/ui/views/splash/splash-view",
     "camera-preview": "../modules/ui/views/camera-preview/camera-preview-view",
@@ -151,7 +152,10 @@
   },
   "platforms": {
     "esp32/m5stack_cores3": {
-      "include": ["../modules/realtime-conversation/manifest.json"]
+      "include": [
+        "../modules/realtime-conversation/manifest.json",
+        "../modules/wakeword-wakenet/manifest.json"
+      ]
     },
     "esp32/m5stackchan_cores3": {
       "include": ["../modules/realtime-conversation/manifest.json"]
