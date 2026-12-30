@@ -26,7 +26,7 @@ const defaultOptions = {
   left: 16,
   right: 16,
   bottom: 12,
-  minHeight: 44,
+  minHeight: 56,
   paddingX: 18,
   paddingY: 10,
   text: 'Hello from Stack-chan',
@@ -35,7 +35,7 @@ const defaultOptions = {
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR') return 'StackchanLatin-12'
+  if (locale === 'pt-BR') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 

@@ -13,6 +13,7 @@ import {
   webrtcRequest,
   webrtcUrl,
 } from 'ptbr-gemini-live-config'
+import Timer from 'timer'
 
 async function postJson(url, apiKey, body) {
   const response = await fetch(url, {
@@ -35,6 +36,7 @@ export async function startGeminiLive(robot, settings) {
   const speaker = robot.audio.speaker
   if (!microphone) throw new Error('missing-microphone')
 
+  trace('[gemini] connect begin\n')
   const created = await postJson(
     interactionsUrl(),
     apiKey,
@@ -51,6 +53,32 @@ export async function startGeminiLive(robot, settings) {
   let connected = false
   let closed = false
   let transport
+  let statsTimer
+  let lastCaptured = 0
+  let lastRendered = 0
+  let lastStatsAt = Date.now()
+
+  function stopStats() {
+    if (statsTimer !== undefined) Timer.clear(statsTimer)
+    statsTimer = undefined
+  }
+
+  function logStats(reason) {
+    const stats = transport?.stats ?? {}
+    const now = Date.now()
+    const elapsed = Math.max(1, now - lastStatsAt) / 1000
+    const captured = Number(stats.capturedSamples ?? 0)
+    const rendered = Number(stats.renderedSamples ?? 0)
+    trace(
+      `[gemini] ${reason} connected=${connected ? 1 : 0} micFps=${((captured - lastCaptured) / 160 / elapsed).toFixed(1)} ` +
+        `rxBps=${(((rendered - lastRendered) * 2) / elapsed).toFixed(0)} inRate=${stats.requestedRate ?? 16000} ` +
+        `outRate=16000 underruns=${stats.underruns ?? 0} overruns=${stats.overruns ?? 0} ` +
+        `heap=${stats.freeHeap ?? 'na'} internal=${stats.freeInternalHeap ?? 'na'} psram=${stats.freePsram ?? 'na'}\n`,
+    )
+    lastCaptured = captured
+    lastRendered = rendered
+    lastStatsAt = now
+  }
 
   const session = {
     get connected() {
@@ -62,6 +90,8 @@ export async function startGeminiLive(robot, settings) {
     async close() {
       if (closed) return
       closed = true
+      stopStats()
+      trace('[gemini] disconnect reason=local-close\n')
       try {
         transport?.send(JSON.stringify({ event_type: 'interaction.complete' }))
       } catch {}
@@ -83,6 +113,9 @@ export async function startGeminiLive(robot, settings) {
             if (message.event_type === 'interaction.connected') {
               connected = true
               transport.setMuted(false)
+              trace('[gemini] connected\n')
+              stopStats()
+              statsTimer = Timer.repeat(() => logStats('stats'), 1000)
               settings.onConnected?.()
             } else if (message.event_type === 'output.transcript.delta' && message.text) {
               settings.onTranscript?.(message)
@@ -96,6 +129,8 @@ export async function startGeminiLive(robot, settings) {
         }
         if (event.type === 'error' || event.type === 'closed' || event.type === 'disconnected') {
           connected = false
+          stopStats()
+          trace(`[gemini] disconnect reason=${event.type}\n`)
           if (!closed) settings.onClosed?.()
         }
       },

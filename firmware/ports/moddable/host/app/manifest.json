@@ -60,7 +60,8 @@
       "./mod-conversation",
       "./mod-host-api",
       "./realtime-qos",
-      "./display-brightness"
+      "./display-brightness",
+      "./cores3-power"
     ],
     "startup-splash": "../modules/ui/views/splash/splash-view",
     "camera-preview": "../modules/ui/views/camera-preview/camera-preview-view",
@@ -122,6 +123,15 @@
         "blocks": [],
         "localization": true,
         "monochrome": true
+      },
+      {
+        "source": "../modules/ui/assets/fonts/StackchanLatin-Regular",
+        "name": "StackchanLatin",
+        "size": 18,
+        "characters": " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-.:_%[]",
+        "blocks": [],
+        "localization": true,
+        "monochrome": true
       }
     ],
     "*-alpha": [
@@ -155,7 +165,12 @@
       "include": [
         "../modules/realtime-conversation/manifest.json",
         "../modules/wakeword-wakenet/manifest.json"
-      ]
+      ],
+      "defines": {
+        "liveaudio": {
+          "prefill": 300
+        }
+      }
     },
     "esp32/m5stackchan_cores3": {
       "include": ["../modules/realtime-conversation/manifest.json"]

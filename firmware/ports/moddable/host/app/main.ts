@@ -9,6 +9,7 @@ import { type BootWiFiRecoveryStatus, startHostBootServices } from 'boot-service
 import type { Button, StackchanContext } from 'capabilities'
 import { createStackchanContext, getHostDeviceEnvironment } from 'compose'
 import { DOMAIN } from 'consts'
+import { startCoreS3PowerMonitor } from 'cores3-power'
 import { applyDisplayBrightness } from 'display-brightness'
 import { type StackchanDockRuntime, startStackchanDock } from 'dock'
 import { prepareExperimentalMiniApps, registerExperimentalMiniApps } from 'experimental-mini-app-loader'
@@ -159,6 +160,21 @@ async function main() {
     installPlatformInputBridge()
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
+    if (Modules.has('axp2101-power-capture')) {
+      const { getAxp2101Power } = Modules.importNow('axp2101-power-capture') as {
+        getAxp2101Power():
+          | { readUint8(register: number): number; writeUint8(register: number, value: number): void }
+          | undefined
+      }
+      const panel = (globalThis as { power?: { brightness: number } }).power
+      startCoreS3PowerMonitor(
+        getAxp2101Power(),
+        () => loadPreferences(DOMAIN.ui).brightness ?? panel?.brightness ?? 100,
+        (value) => {
+          if (panel) panel.brightness = value
+        },
+      )
+    }
     applyTimezone(loadPreferences(DOMAIN.time).timezone)
 
     trace('[main] loading app behaviors\n')

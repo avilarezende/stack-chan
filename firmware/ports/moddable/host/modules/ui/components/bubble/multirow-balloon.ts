@@ -14,19 +14,19 @@ const defaultOptions = {
   left: 0,
   right: 0,
   bottom: 4,
-  height: 28,
+  height: 40,
   paddingX: 4,
   paddingY: 2,
   radius: 6,
   text: '',
-  charWidth: 8,
-  lineHeight: 12,
+  charWidth: 10,
+  lineHeight: 20,
 }
 
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR') return 'StackchanLatin-12'
+  if (locale === 'pt-BR') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 

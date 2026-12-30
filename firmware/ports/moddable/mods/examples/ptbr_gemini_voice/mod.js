@@ -84,6 +84,7 @@ export default defineMod({
 
     async function onWake() {
       if (!wakeOn || talking) return
+      trace('[wake] detected\n')
       await stopListening()
       await startConversation()
     }

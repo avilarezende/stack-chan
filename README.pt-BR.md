@@ -112,11 +112,25 @@ npm run mod -- mods/examples/camera_face_follow/manifest.json
 
 A detecção é local e aproximada (região de pele em fotos 160×120). Os olhos na tela acompanham a pessoa. Sem servos, o pescoço não se move.
 
-## Tela
+Os balões de fala em `pt-BR` usam a fonte `StackchanLatin-18`. O texto longo quebra em várias linhas dentro do balão.
 
-O CoreS3 genérico não reduz o brilho sozinho. Não há leitura do sensor de luz ambiente, nem desligamento por inatividade. O IMU `fallenBackward` só muda a emoção do rosto. O brilho padrão é 100% e a preferência `ui.brightness` só altera esse nível quando você grava um valor.
+## Tela e energia
 
-No build anterior, o boot loop da câmera reiniciava o aparelho cerca de três vezes por minuto, e cada reset apaga a tela. Depois de gravar este host e o MOD, a tela deve permanecer acesa se o boot loop tiver parado.
+O CoreS3 genérico não reduz o brilho sozinho por software de interface. Não há leitura do sensor de luz ambiente, nem desligamento por inatividade. O IMU `fallenBackward` só muda a emoção do rosto. O brilho padrão é 100% e a preferência `ui.brightness` só altera esse nível quando você grava um valor.
+
+No teste de 30/12, a tela ficou estável no carregador de 2 A, escureceu no USB do PC e apagou ao ficar só na bateria. O backlight do CoreS3 é o DLDO1 do AXP2101, alimentado pelo DCDC1. A cada 10 segundos o firmware registra no serial VBUS, tensão e porcentagem da bateria, e reacende o backlight. Enquanto o VBUS estiver presente, o limite de corrente de entrada fica em 500 mA, para o USB fraco do PC não derrubar a tensão. Na bateria esse limite não é alterado.
+
+O boot loop da câmera do build anterior também apagava a tela a cada reset. Isso ficou separado deste problema de alimentação.
+
+## Áudio da conversa
+
+A conversa Gemini usa 16 kHz no microfone e no alto-falante. O firmware espera cerca de 300 ms de áudio antes de começar a tocar, para absorver atrasos curtos da rede. O serial mostra:
+
+- `[wake] detected` quando a palavra de ativação é reconhecida
+- `[gemini] connect begin`, `[gemini] connected` e `[gemini] disconnect reason=...`
+- uma linha por segundo com quadros do microfone, bytes recebidos, underrun, overrun e memória livre
+
+O chiado ou a fala picada ainda precisa ser confirmado no aparelho com esse log.
 
 ## O que o CI verifica
 
