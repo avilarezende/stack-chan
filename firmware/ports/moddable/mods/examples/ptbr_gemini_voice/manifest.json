@@ -1,0 +1,31 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_mod.json",
+    "../../../typings/mod/manifest-host-api.json"
+  ],
+  "modules": {
+    "*": ["./mod"],
+    "ptbr-gemini-live": "./live",
+    "ptbr-gemini-live-config": "./gemini",
+    "ptbr-gemini-wake": "./wake",
+    "camera-face-follow": "../camera_face_follow/follow",
+    "camera-face-follow-detect": "../camera_face_follow/detect",
+    "app-default-behavior/on-context-created": "./typings/default-behavior.d.ts"
+  },
+  "config": {
+    "camera": {
+      "follow": "off"
+    },
+    "wake": {
+      "enabled": "on",
+      "model": "hi-stack-chan"
+    },
+    "geminiLive": {
+      "model": "gemini-live-1",
+      "voice": "Kore",
+      "language": "pt-BR",
+      "volume": 0.4,
+      "instructions": "Você é Alfred, um assistente de voz amigável. Fale sempre em português do Brasil, com respostas curtas e naturais, em uma ou duas frases. Não use markdown."
+    }
+  }
+}

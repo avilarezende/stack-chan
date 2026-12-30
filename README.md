@@ -3,7 +3,7 @@
 [![Build Stack-chan Firmware](https://github.com/stack-chan/stack-chan/actions/workflows/build.yml/badge.svg)](https://github.com/stack-chan/stack-chan/actions/workflows/build.yml)
 [![Discord server invitation](https://img.shields.io/badge/Discord-Join%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/eGhd9adnBm)
 
-[日本語](./README_ja.md)
+[日本語](./README_ja.md) | [Português (Brasil)](./README.pt-BR.md)
 
 ![stackchan](./docs/images/stackchan.gif)
 
@@ -71,7 +71,7 @@ The distributed firmware supports M5Stack, M5Stack Core2, M5Stack CoreS3, and M5
 M5StackChan CoreS3 is the standard configuration and the target used for physical-device release validation.
 
 Firmware for Stack-chan RT and Takao Core2 + SG90 can be built from source.
-See the [firmware guide](./firmware/README.md) for target-specific commands and constraints.
+See the [firmware guide](./firmware/ports/moddable/README.md) for target-specific commands and constraints.
 
 To build the hardware yourself, see the [case guide](./case/README.md) for parts and assembly instructions.
 See the [schematics](./schematics/README.md) for board information.
@@ -86,10 +86,11 @@ See the [schematics](./schematics/README.md) for board information.
 
 ## Development
 
-- [Firmware development](./firmware/README.md)
-- [MOD development](./firmware/mods/README.md)
-- [MOD implementation guide](./firmware/docs/mod/implementation-guide.md)
-- [Firmware API](./firmware/docs/mod/api.md)
+- [Firmware development](./firmware/ports/moddable/README.md)
+- [CoreS3 C++ host (experimental)](./firmware/ports/esp_idf/README.md)
+- [MOD development](./firmware/ports/moddable/mods/README.md)
+- [MOD implementation guide](./firmware/ports/moddable/docs/mod/implementation-guide.md)
+- [Firmware API](./firmware/ports/moddable/docs/mod/api.md)
 - [Contribution guide](./CONTRIBUTING.md)
 - [Latest release](https://github.com/stack-chan/stack-chan/releases/latest)
 - [Development roadmap](./docs/ROADMAP.md)
