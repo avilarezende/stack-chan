@@ -26,7 +26,7 @@ const defaultOptions = {
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-24'
+  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 

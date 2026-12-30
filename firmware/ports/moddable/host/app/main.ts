@@ -48,12 +48,40 @@ const globalEnv = globalThis as typeof globalThis &
   }
 const noopButtonHandler = () => undefined
 
+function errorDetail(value: unknown): { message: string; stack: string } {
+  if (value && typeof value === 'object') {
+    const record = value as { message?: unknown; stack?: unknown }
+    return {
+      message: typeof record.message === 'string' ? record.message : '',
+      stack: typeof record.stack === 'string' ? record.stack : '',
+    }
+  }
+  if (typeof value === 'string') return { message: value, stack: '' }
+  return { message: '', stack: '' }
+}
+
 function installXsAbortHook(): void {
-  // Requires defines.xs.abortHook on the platform. Logs the abort reason before esp_restart.
+  // Requires defines.xs.abortHook. The SDK clears mxException before calling abort,
+  // then re-reads it when the hook returns true — that throws and recurses. Log once,
+  // return false to skip that path, then restart from JS.
+  let aborting = false
   globalEnv.abort = (message, exception) => {
-    const detail = exception?.message ?? exception?.stack ?? ''
-    trace(`[xs] abort ${message}${detail ? ` ${detail}` : ''}\n`)
-    return true
+    if (aborting) return false
+    aborting = true
+    try {
+      const detail = errorDetail(exception)
+      const reason = typeof message === 'string' ? message : ''
+      trace(`[xs] abort ${reason}${detail.message ? ` ${detail.message}` : ''}\n`)
+      if (detail.stack) trace(`[xs] stack ${detail.stack}\n`)
+    } catch {
+      // Never throw from the abort hook; recursion overflows the JS stack.
+    }
+    try {
+      System.restart?.()
+    } catch {
+      // Fall through; returning false already avoids the SDK's recursive path.
+    }
+    return false
   }
 }
 
@@ -172,9 +200,12 @@ async function main() {
     installPlatformInputBridge()
     installXsAbortHook()
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
-    trace(
-      `[ui] locale=${loadPreferences(DOMAIN.ui).language ?? 'default'} balloonFont=${loadPreferences(DOMAIN.ui).language === 'pt-BR' || loadPreferences(DOMAIN.ui).language === 'pt' || loadPreferences(DOMAIN.ui).language === 'en' ? 'StackchanLatin-24' : 'locale-default'}\n`,
-    )
+    {
+      const locale = loadPreferences(DOMAIN.ui).language
+      const balloonFont =
+        locale === 'pt-BR' || locale === 'pt' || locale === 'en' ? 'StackchanLatin-18' : 'locale-default'
+      trace(`[ui] locale=${locale ?? 'default'} balloonFont=${balloonFont}\n`)
+    }
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     if (Modules.has('axp2101-power-capture')) {
       const { getAxp2101Power } = Modules.importNow('axp2101-power-capture') as {
@@ -256,7 +287,12 @@ async function main() {
     } catch (closeError) {
       trace(`[main] cleanup error ${startupErrorClass(closeError)}\n`)
     }
-    trace(`[main] startup failed phase=${phase} error=${startupErrorClass(error)}\n`)
+    {
+      const detail = errorDetail(error)
+      trace(`[main] startup failed phase=${phase} error=${startupErrorClass(error)}\n`)
+      if (detail.message) trace(`[main] startup message ${detail.message}\n`)
+      if (detail.stack) trace(`[main] startup stack ${detail.stack}\n`)
+    }
     if (
       globalEnv.application === failedApplication &&
       (!failedApplication ||
@@ -266,7 +302,9 @@ async function main() {
         showStartupError({ phase, error, onRestart: () => System.restart?.() })
         installStartupModManagerShortcut()
       } catch (displayError) {
+        const detail = errorDetail(displayError)
         trace(`[main] startup error display failed ${startupErrorClass(displayError)}\n`)
+        if (detail.stack) trace(`[main] startup error display stack ${detail.stack}\n`)
       }
     }
     throw error

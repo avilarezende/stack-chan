@@ -127,7 +127,7 @@
       {
         "source": "../modules/ui/assets/fonts/StackchanLatin-Regular",
         "name": "StackchanLatin",
-        "size": 24,
+        "size": 18,
         "characters": " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-.:_%[]",
         "blocks": [],
         "localization": true,

@@ -35,7 +35,9 @@ const defaultOptions = {
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-24'
+  // Latin-18 is the proven CoreS3 balloon size after WakeNet; 24/32 abort with
+  // "invalid size" under the same post-model heap pressure on generic CoreS3.
+  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-18'
   return 'k8x12-12'
 }
 
@@ -155,7 +157,8 @@ export const SpeechBalloon = Container.template((opts: BalloonOptions = {}) => {
   const tail = resolveTail(opts)
 
   const style = getTextStyle(o.font, '#000')
-  const lineHeight = Math.max(1, style.measure('Mg').height ?? 0)
+  const measured = style.measure('Mg')
+  const lineHeight = Math.max(1, measured && typeof measured.height === 'number' ? measured.height : 18)
   const fixedHeight = opts.height ?? (rowCount ? Math.max(minHeight, paddingY * 2 + lineHeight * rowCount) : undefined)
   let background: WithSkin | null = null
   let bodyText: PiuText | null = null
@@ -193,7 +196,9 @@ export const SpeechBalloon = Container.template((opts: BalloonOptions = {}) => {
         continue
       }
       const candidate = line + ch
-      if ((style.measure(candidate).width ?? 0) <= widthLimit) {
+      const next = style.measure(candidate)
+      const nextWidth = next && typeof next.width === 'number' ? next.width : 0
+      if (nextWidth <= widthLimit) {
         line = candidate
         continue
       }

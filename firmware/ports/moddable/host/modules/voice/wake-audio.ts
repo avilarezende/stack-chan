@@ -53,7 +53,15 @@ export async function openLocalWake(
       return closing
     },
   }
+  let micAttempted = false
   try {
+    // Load WakeNet before opening AudioIn so the model allocation cannot race
+    // with the first onReadable/read callback (which aborts as "invalid size"
+    // on generic CoreS3 when heap is tight during/just after model load).
+    detector = createDetector()
+    detector.start()
+    if (!scope.isCurrent()) return owner
+    micAttempted = true
     lease = await microphone.runtime.acquire(
       microphone,
       speaker,
@@ -67,9 +75,6 @@ export async function openLocalWake(
       lease.input.format.channels !== format.channels
     )
       throw new Error('Wake PCM format unavailable')
-    detector = createDetector()
-    detector.start()
-    if (!scope.isCurrent()) return owner
     const ended = () => {
       if (!feeding || !scope.isCurrent()) return
       feeding = false
@@ -102,11 +107,15 @@ export async function openLocalWake(
       // Fault after acquiring: notify and return the positively released lease,
       // not a false claim that ownership was never acquired.
       if (scope.isCurrent()) onEnd()
-    } else {
-      // The runtime reports device_busy before any local claim. Other failures
-      // can come from a partial capture open with uncertain hardware ownership.
-      if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'device_busy') throw error
+    } else if (error && typeof error === 'object' && 'code' in error && error.code === 'device_busy') {
+      // Mic was never claimed. WakeNet may have loaded first; close() already released it.
       return { status: 'unavailable', ownership: 'not-acquired' }
+    } else if (detector && !micAttempted) {
+      // Detector failed before the mic lease. Soft-disable wake after positive release.
+      if (scope.isCurrent()) onEnd()
+    } else {
+      // Other pre-lease failures can come from a partial capture open with uncertain ownership.
+      throw error
     }
   }
   return owner

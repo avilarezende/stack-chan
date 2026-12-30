@@ -8,9 +8,9 @@ import { wakeWordEnabled, wakeWordPhrase } from 'ptbr-gemini-wake'
 import * as Voice from 'stackchan/voice'
 import Timer from 'timer'
 
-// 24px keeps the balloon readable without the Latin-32 texture spike that
-// exhausted internal RAM right after WakeNet on the generic CoreS3.
-const BALLOON_FONT = 'StackchanLatin-24'
+// Latin-18 is the last balloon font verified to finish startup on generic CoreS3
+// after WakeNet. Larger sizes (24/32) abort with "invalid size" before behaviors ready.
+const BALLOON_FONT = 'StackchanLatin-18'
 const BALLOON = { font: BALLOON_FONT }
 
 function readConfig() {
@@ -30,7 +30,10 @@ function showBalloon(context, text) {
   try {
     context.ui.showBalloon(text, BALLOON)
   } catch (error) {
-    trace(`[ui] showBalloon failed: ${error?.message ?? error}\n`)
+    const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : error
+    const stack = error && typeof error === 'object' && typeof error.stack === 'string' ? error.stack : ''
+    trace(`[ui] showBalloon failed: ${message}\n`)
+    if (stack) trace(`[ui] showBalloon stack ${stack}\n`)
   }
 }
 
@@ -101,10 +104,11 @@ export default defineMod({
           detector = undefined
           return
         }
-        // Defer the first balloon so WakeNet/setup can finish before Style loads the font.
+        // Defer past host "app behaviors ready" so the first Style/font load cannot
+        // race the post-WakeNet AudioIn path that previously aborted startup.
         Timer.set(() => {
           showBalloon(context, `Diga "${wakeWordPhrase(wakeConfig)}"`)
-        }, 250)
+        }, 1500)
       } catch {
         detector = undefined
         showBalloon(context, 'Palavra de ativação indisponível')

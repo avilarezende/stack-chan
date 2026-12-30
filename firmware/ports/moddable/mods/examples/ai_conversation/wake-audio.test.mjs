@@ -57,6 +57,7 @@ function fixture(opts = {}) {
         },
         close() {
           events.push('detector close')
+          if (opts.detectorCloseError) throw opts.detectorCloseError
         },
       }
     },
@@ -108,9 +109,9 @@ test('only local narrow PCM view is processed, one match disables feed, and rele
   await closure
   assert.equal(f.isAborted(), true)
   assert.deepEqual(f.events, [
-    'lease',
     'detector',
     'detector start',
+    'lease',
     'wake',
     'detach',
     'abort',
@@ -131,18 +132,18 @@ test('late lease after cancellation never starts local inference and is releasab
   complete()
   const owner = await acquiring
   await owner.close()
-  assert.deepEqual(f.events, ['lease', 'abort', 'close lease'])
+  assert.deepEqual(f.events, ['detector', 'detector start', 'lease', 'abort', 'detector close', 'close lease'])
 })
 
 test('a recoverable detector startup failure disables wake only after positive release', async () => {
   const f = fixture({ failStart: true })
   const owner = await openLocalWake(f.args, f.scope)
   await owner.close()
-  assert.deepEqual(f.events, ['lease', 'detector', 'detector start', 'abort', 'detector close', 'close lease', 'end'])
+  assert.deepEqual(f.events, ['detector', 'detector start', 'abort', 'detector close', 'end'])
 })
 
 test('an unconfirmed local close rejects and never reports fallback as safe', async () => {
-  const f = fixture({ failStart: true, closeError: Error('unsafe') })
+  const f = fixture({ failStart: true, detectorCloseError: Error('unsafe') })
   await assert.rejects(openLocalWake(f.args, f.scope), /release unconfirmed/)
   assert.ok(!f.events.includes('end'))
   assert.ok(f.events.includes('detector close'))
@@ -168,9 +169,9 @@ test('clean microphone EOF disarms wake and allows release', async () => {
   await owner.close()
   assert.deepEqual(f.decoded, [])
   assert.deepEqual(f.events, [
-    'lease',
     'detector',
     'detector start',
+    'lease',
     'end',
     'detach',
     'abort',
@@ -182,7 +183,7 @@ test('clean microphone EOF disarms wake and allows release', async () => {
 test('only a known pre-acquire busy rejection certifies no claim', async () => {
   const f = fixture({ acquireError: Object.assign(new Error('locked by existing owner'), { code: 'device_busy' }) })
   assert.deepEqual(await openLocalWake(f.args, f.scope), { status: 'unavailable', ownership: 'not-acquired' })
-  assert.deepEqual(f.events, ['lease', 'abort'])
+  assert.deepEqual(f.events, ['detector', 'detector start', 'lease', 'abort', 'detector close'])
   const u = fixture({ acquireError: new Error('close failure while opening device') })
   await assert.rejects(openLocalWake(u.args, u.scope), /close failure/)
 })
