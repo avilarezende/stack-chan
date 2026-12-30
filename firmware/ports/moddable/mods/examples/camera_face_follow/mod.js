@@ -1,5 +1,5 @@
 import * as DefaultBehavior from 'app-default-behavior/on-context-created'
-import { startFaceFollow } from 'camera-face-follow'
+import { cameraFollowEnabled, startFaceFollow } from 'camera-face-follow'
 import { defineMod } from 'mod-kit'
 
 export default defineMod({
@@ -17,8 +17,13 @@ export default defineMod({
     }
 
     const follow = startFaceFollow(context, {
+      enabled: cameraFollowEnabled(options.config),
       onAppear() {
         context.ui.showBalloon('Olá!')
+      },
+      onFault() {
+        context.ui.drawer.setDrawerButtonState('camera-face-follow:toggle', false)
+        context.ui.showBalloon('Câmera indisponível')
       },
     })
     context.lifecycle.onClose(() => follow.close())
@@ -26,7 +31,7 @@ export default defineMod({
       key: 'camera-face-follow:toggle',
       label: 'Seguir rosto',
       kind: 'toggle',
-      initialState: true,
+      initialState: follow.enabled,
       callback() {
         follow.setEnabled(!follow.enabled)
         context.ui.drawer.setDrawerButtonState('camera-face-follow:toggle', follow.enabled)

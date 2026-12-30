@@ -16,6 +16,7 @@ export const PREFERENCE_KEYS = [
   'muse_sdk.sdk_token',
   'ai.token',
   'ai.context',
+  'camera.follow',
   'mcp.token',
 ] as const
 
@@ -40,6 +41,7 @@ export const DEFAULT_PREFERENCES: PreferenceValues = {
   'muse_sdk.sdk_token': '',
   'ai.token': '',
   'ai.context': '',
+  'camera.follow': 'off',
   'mcp.token': '',
 }
 

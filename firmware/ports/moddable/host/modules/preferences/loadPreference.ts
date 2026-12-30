@@ -35,6 +35,7 @@ const PREFERENCE_DOMAINS: PreferenceDomain[] = [
   DOMAIN.ui,
   DOMAIN.tts,
   DOMAIN.ai,
+  DOMAIN.camera,
   DOMAIN.led,
   DOMAIN.mcp,
   DOMAIN.time,

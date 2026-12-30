@@ -1,5 +1,5 @@
 import * as DefaultBehavior from 'app-default-behavior/on-context-created'
-import { startFaceFollow } from 'camera-face-follow'
+import { cameraFollowEnabled, startFaceFollow } from 'camera-face-follow'
 import { defineMod } from 'mod-kit'
 import Modules from 'modules'
 import { startGeminiLive } from 'ptbr-gemini-live'
@@ -27,8 +27,13 @@ export default defineMod({
     let muted = false
     const follow = context.camera
       ? startFaceFollow(context, {
+          enabled: cameraFollowEnabled(options.config),
           onAppear() {
             if (!session) context.ui.showBalloon('Olá!')
+          },
+          onFault() {
+            context.ui.drawer.setDrawerButtonState('ptbr-gemini:follow', false)
+            if (!context.lifecycle.closed) context.ui.showBalloon('Câmera indisponível')
           },
         })
       : undefined
@@ -116,7 +121,7 @@ export default defineMod({
         key: 'ptbr-gemini:follow',
         label: 'Seguir rosto',
         kind: 'toggle',
-        initialState: true,
+        initialState: follow.enabled,
         callback() {
           follow.setEnabled(!follow.enabled)
           context.ui.drawer.setDrawerButtonState('ptbr-gemini:follow', follow.enabled)

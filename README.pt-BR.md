@@ -57,7 +57,21 @@ cd firmware/ports/moddable
 mcrun -m -p esp32/m5stack_cores3 -t build mods/examples/ptbr_gemini_voice/manifest.json
 ```
 
-No Windows, grave o `.xsa` gerado na partição `xs` com esptool, ou use `npm run mod` apenas quando o dispositivo for o alvo padrão do wrapper. Para o CoreS3 genérico, compile o MOD com `-p esp32/m5stack_cores3`.
+O `.xsa` é o arquivo XS bruto. Nesta tabela de partições do CoreS3 de 16 MB, a partição `xs` começa em `0xfa0000` e tem `0x40000` bytes. Gravar o arquivo cru nesse endereço é o procedimento correto, o mesmo que `npm run mod` faz depois de ler a tabela no aparelho:
+
+```bat
+python -m esptool --chip esp32s3 --port COM5 --baud 921600 write-flash 0xfa0000 ptbr_gemini_voice.xsa
+```
+
+Confira a tabela antes, se o aparelho já tiver outro firmware:
+
+```bat
+python -m esptool --chip esp32s3 --port COM5 read-flash 0x8000 0xc00 partition-table.bin
+```
+
+O host só registra `[main] checking mod override`. Quando o MOD carrega, não há outra linha de sucesso. Se a importação falhar, aparece `[main] MOD override unavailable`.
+
+Para o CoreS3 genérico, compile o MOD com `-p esp32/m5stack_cores3`. `npm run mod` serve quando o dispositivo conectado é o alvo padrão do wrapper.
 
 No Windows, o mesmo comando vale se o ambiente Moddable estiver instalado. Sem o SDK, use o instalador web oficial para o host e grave o MOD quando o `.xsa` estiver disponível nos artefatos.
 
@@ -72,6 +86,8 @@ O MOD usa `gemini-live-1` pela Live Interactions API (WebRTC). Em 30/12/2026 a d
 - [Preços](https://aistudio.google.com/docs/pricing): entrada e saída gratuitas no Free tier
 
 ## Câmera
+
+O firmware oficial não liga a câmera no boot. O acompanhamento de rosto também fica desligado por padrão, porque iniciar a câmera logo após o boot reiniciou o CoreS3 neste teste. Para ligar, grave a preferência `camera.follow` como `on`, ou use o botão **Seguir rosto** no menu. Se a câmera falhar ou reiniciar o aparelho, a próxima inicialização deixa o acompanhamento desligado.
 
 O MOD de voz já inclui o acompanhamento de rosto. Para usar só a câmera:
 

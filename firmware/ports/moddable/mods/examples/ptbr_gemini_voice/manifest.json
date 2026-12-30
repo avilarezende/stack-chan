@@ -12,6 +12,9 @@
     "app-default-behavior/on-context-created": "./typings/default-behavior.d.ts"
   },
   "config": {
+    "camera": {
+      "follow": "off"
+    },
     "geminiLive": {
       "model": "gemini-live-1",
       "voice": "Kore",

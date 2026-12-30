@@ -8,5 +8,10 @@
     "camera-face-follow": "./follow",
     "camera-face-follow-detect": "./detect",
     "app-default-behavior/on-context-created": "./typings/default-behavior.d.ts"
+  },
+  "config": {
+    "camera": {
+      "follow": "off"
+    }
   }
 }

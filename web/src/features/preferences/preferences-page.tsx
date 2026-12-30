@@ -176,6 +176,10 @@ export function PreferencesPage() {
                 { value: 'zh-CN', label: '简体中文', translate: false },
                 { value: 'pt-BR', label: 'Português (Brasil)', translate: false },
               ])}
+              {selectField('camera.follow', 'カメラで顔を追う', [
+                { value: 'off', label: 'オフ' },
+                { value: 'on', label: 'オン' },
+              ])}
             </>
           )}
           {section(

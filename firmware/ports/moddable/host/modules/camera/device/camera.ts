@@ -90,22 +90,29 @@ export default class Camera implements RobotCamera {
 
     this.#closeCamera()
 
-    trace('[camera] native constructor begin\n')
-    const camera = new ImageInCamera({
-      width: request.width,
-      height: request.height,
-      imageType: nativeImageType,
-      format: FORMAT_DISPOSABLE_BUFFER,
-      onReadable: () => this.#readLatestFrame(),
-    })
-    trace(`[camera] native constructor ready width=${camera.width} height=${camera.height}\n`)
+    try {
+      trace('[camera] native constructor begin\n')
+      const camera = new ImageInCamera({
+        width: request.width,
+        height: request.height,
+        imageType: nativeImageType,
+        format: FORMAT_DISPOSABLE_BUFFER,
+        onReadable: () => this.#readLatestFrame(),
+      })
+      trace(`[camera] native constructor ready width=${camera.width} height=${camera.height}\n`)
 
-    this.#camera = camera
-    this.#width = camera.width
-    this.#height = camera.height
-    this.#imageType = request.imageType
-    this.#request = request
-    this.#startCamera()
+      this.#camera = camera
+      this.#width = camera.width
+      this.#height = camera.height
+      this.#imageType = request.imageType
+      this.#request = request
+      this.#startCamera()
+    } catch (error) {
+      const message = error && typeof error === 'object' && 'message' in error ? error.message : error
+      trace(`[camera] start failed ${message}\n`)
+      this.#closeCamera()
+      throw error
+    }
   }
 
   stop(): void {
@@ -166,9 +173,16 @@ export default class Camera implements RobotCamera {
     closeFrame(this.#frame)
     this.#frame = undefined
     trace('[camera] native start begin\n')
-    this.#camera.start()
-    this.#running = true
-    trace('[camera] native start done\n')
+    try {
+      this.#camera.start()
+      this.#running = true
+      trace('[camera] native start done\n')
+    } catch (error) {
+      this.#running = false
+      const message = error && typeof error === 'object' && 'message' in error ? error.message : error
+      trace(`[camera] native start failed ${message}\n`)
+      throw error
+    }
   }
 
   #stopCamera(): void {
