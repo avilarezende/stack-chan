@@ -112,7 +112,7 @@ npm run mod -- mods/examples/camera_face_follow/manifest.json
 
 A detecção é local e aproximada (região de pele em fotos 160×120). Os olhos na tela acompanham a pessoa. Sem servos, o pescoço não se move.
 
-Os balões de fala em `pt-BR` usam a fonte `StackchanLatin-18`. O texto longo quebra em várias linhas dentro do balão.
+Os balões de fala em `pt-BR` usam a fonte `StackchanLatin-32`. O MOD de voz força essa fonte mesmo se o idioma da interface ainda estiver em japonês. O texto longo quebra em várias linhas dentro do balão.
 
 ## Tela e energia
 

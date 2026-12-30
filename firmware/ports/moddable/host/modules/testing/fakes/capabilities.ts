@@ -95,6 +95,7 @@ export type ShowBalloonOptions = {
   bottom?: number
   width?: number
   height?: number
+  font?: string
   tail?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 }
 export type MainScreenOptions = {

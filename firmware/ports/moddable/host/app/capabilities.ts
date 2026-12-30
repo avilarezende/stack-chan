@@ -355,6 +355,7 @@ export type ShowBalloonOptions = {
   bottom?: number
   width?: number
   height?: number
+  font?: string
   tail?: BalloonTail
 }
 

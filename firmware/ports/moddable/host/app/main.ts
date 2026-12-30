@@ -159,6 +159,9 @@ async function main() {
     if (dockRuntime) trace('[main] Stackchan Dock started\n')
     installPlatformInputBridge()
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
+    trace(
+      `[ui] locale=${loadPreferences(DOMAIN.ui).language ?? 'default'} balloonFont=${loadPreferences(DOMAIN.ui).language === 'pt-BR' || loadPreferences(DOMAIN.ui).language === 'pt' || loadPreferences(DOMAIN.ui).language === 'en' ? 'StackchanLatin-32' : 'locale-default'}\n`,
+    )
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     if (Modules.has('axp2101-power-capture')) {
       const { getAxp2101Power } = Modules.importNow('axp2101-power-capture') as {

@@ -2,16 +2,35 @@ import * as DefaultBehavior from 'app-default-behavior/on-context-created'
 import { cameraFollowEnabled, startFaceFollow } from 'camera-face-follow'
 import { defineMod } from 'mod-kit'
 import Modules from 'modules'
+import Preference from 'preference'
 import { startGeminiLive } from 'ptbr-gemini-live'
 import { wakeWordEnabled, wakeWordPhrase } from 'ptbr-gemini-wake'
 import * as Voice from 'stackchan/voice'
+
+const BALLOON_FONT = 'StackchanLatin-32'
+const BALLOON = { font: BALLOON_FONT }
 
 function readConfig() {
   return Modules.has('mod/config') ? Modules.importNow('mod/config') : {}
 }
 
+function ensurePtBrLanguage() {
+  try {
+    if (Preference.get('ui', 'language') !== 'pt-BR') Preference.set('ui', 'language', 'pt-BR')
+  } catch {
+    // Preference storage is optional; balloon font is still forced below.
+  }
+}
+
+function showBalloon(context, text) {
+  if (context.lifecycle.closed) return
+  context.ui.showBalloon(text, BALLOON)
+}
+
 export default defineMod({
   async setup(context, options) {
+    ensurePtBrLanguage()
+
     if (typeof DefaultBehavior.setupDefaultBehavior === 'function') {
       await DefaultBehavior.setupDefaultBehavior(context, options)
     } else {
@@ -39,11 +58,11 @@ export default defineMod({
       ? startFaceFollow(context, {
           enabled: cameraFollowEnabled(options.config),
           onAppear() {
-            if (!session) context.ui.showBalloon('Olá!')
+            if (!session) showBalloon(context, 'Olá!')
           },
           onFault() {
             context.ui.drawer.setDrawerButtonState('ptbr-gemini:follow', false)
-            if (!context.lifecycle.closed) context.ui.showBalloon('Câmera indisponível')
+            showBalloon(context, 'Câmera indisponível')
           },
         })
       : undefined
@@ -68,17 +87,17 @@ export default defineMod({
           { isCurrent: () => wakeOn && !talking && !context.lifecycle.closed },
           () => {
             detector = undefined
-            if (!context.lifecycle.closed) context.ui.showBalloon('Palavra de ativação indisponível')
+            showBalloon(context, 'Palavra de ativação indisponível')
           },
         )
         if (detector && 'status' in detector) {
           detector = undefined
           return
         }
-        if (!context.lifecycle.closed) context.ui.showBalloon(`Diga “${wakeWordPhrase(wakeConfig)}”`)
+        showBalloon(context, `Diga “${wakeWordPhrase(wakeConfig)}”`)
       } catch {
         detector = undefined
-        if (!context.lifecycle.closed) context.ui.showBalloon('Palavra de ativação indisponível')
+        showBalloon(context, 'Palavra de ativação indisponível')
       }
     }
 
@@ -102,13 +121,13 @@ export default defineMod({
       talking = false
       context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
       if (current) await current.close()
-      if (!context.lifecycle.closed) context.ui.showBalloon('Conversa encerrada')
+      showBalloon(context, 'Conversa encerrada')
       await startListening()
     }
 
     async function startConversation() {
       if (!apiKey) {
-        context.ui.showBalloon('Defina a chave Gemini em ai.token')
+        showBalloon(context, 'Defina a chave Gemini em ai.token')
         talking = false
         context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
         await startListening()
@@ -117,7 +136,7 @@ export default defineMod({
       talking = true
       follow?.pause()
       await stopListening()
-      context.ui.showBalloon('Conectando ao Alfred...')
+      showBalloon(context, 'Conectando ao Alfred...')
       try {
         session = await startGeminiLive(context, {
           apiKey,
@@ -127,15 +146,13 @@ export default defineMod({
           instructions: live.instructions,
           volume: live.volume,
           onConnected() {
-            if (!context.lifecycle.closed) context.ui.showBalloon('Pode falar com o Alfred')
+            showBalloon(context, 'Pode falar com o Alfred')
           },
           onTranscript(message) {
-            if (message.source === 'model' && message.text && !context.lifecycle.closed) {
-              context.ui.showBalloon(message.text)
-            }
+            if (message.source === 'model' && message.text) showBalloon(context, message.text)
           },
           onError(message) {
-            if (!context.lifecycle.closed) context.ui.showBalloon(message)
+            showBalloon(context, message)
           },
           onClosed() {
             void stopConversation()
@@ -146,7 +163,12 @@ export default defineMod({
         follow?.resume()
         talking = false
         context.ui.drawer.setDrawerButtonState('ptbr-gemini:talk', false)
-        context.ui.showBalloon(`Falha na conversa: ${error.message ?? error}`)
+        showBalloon(
+          context,
+          error?.quota || /quota/i.test(String(error?.message ?? error))
+            ? 'Cota gratuita do Gemini esgotada'
+            : `Falha na conversa: ${error.message ?? error}`,
+        )
         await startListening()
       }
     }
