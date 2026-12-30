@@ -16,27 +16,15 @@ on:
       - ".github/workflows/build.yml"
       - "lefthook.yml"
       - ".lefthook/**"
-  pull_request:
-    branches:
-      - develop
-      - feat/webrtc-runtime-coexistence
-      - feat/moddable-v10-foundation
-      - main
-    paths:
-      - "firmware/**"
-      - "web/**"
-      - "docs/specs/**"
-      - "docs/operations/visual-programming-validation.md"
-      - "docs/operations/visual-programming-acceptance.md"
-      - ".github/actions/setup/action.yml"
-      - ".github/workflows/build.yml"
-      - "lefthook.yml"
-      - ".lefthook/**"
+  workflow_call:
+    inputs:
+      firmware:
+        type: boolean
+        required: true
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -46,13 +34,13 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      firmware: ${{ steps.filter.outputs.firmware }}
+      firmware: ${{ github.event_name == 'push' && steps.filter.outputs.firmware || toJSON(inputs.firmware || github.event_name == 'workflow_dispatch') }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Detect firmware-related changes
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'push'
         id: filter
         uses: dorny/paths-filter@v4
         with:
@@ -66,7 +54,7 @@ jobs:
 
   biome:
     needs: changes
-    if: needs.changes.outputs.firmware == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -76,7 +64,7 @@ jobs:
         with:
           install-moddable: "false"
       - name: Run Biome
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: node scripts/preflight.mjs --check biome
 
   test-fast:
@@ -89,35 +77,44 @@ jobs:
         with:
           install-moddable: "false"
       - name: Install web dependencies
-        working-directory: ./firmware
-        run: npm --prefix ../web ci
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web ci
       - name: Run firmware tests
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run test
       - name: Test local preflight selection and actual Git hook
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: |
           node --test scripts/lib/preflight.test.mjs
+          node scripts/hardware-test.mjs --help
           bash scripts/lib/preflight-hook.test.sh
+      - name: Test native neck trajectory and conversation turns
+        working-directory: ./firmware/core
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror motion/neck_trajectory.cpp motion/tests/targets.cpp -o "$RUNNER_TEMP/targets"
+          "$RUNNER_TEMP/targets"
+          cc -std=c11 -Wall -Wextra -Werror -c conversation/tests/turn_test.c -o "$RUNNER_TEMP/turn.o"
+          c++ -std=c++17 -Wall -Wextra -Werror conversation/turn.cpp "$RUNNER_TEMP/turn.o" -o "$RUNNER_TEMP/turn"
+          "$RUNNER_TEMP/turn"
       - name: Verify native AVDS engine and sanitizers
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run test:avatar-dsl:native && AVDS_SANITIZE=1 npm run test:avatar-dsl:native
       - name: Verify AVDS strict clip and continuous damage planning
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run test:avatar-dsl:damage && AVDS_SANITIZE=1 npm run test:avatar-dsl:damage
       - name: Run legacy name checks
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run check:legacy-names
       - name: Run architecture checks
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run check:architecture
       - name: Run web tool tests
-        working-directory: ./firmware
-        run: npm --prefix ../web test && npm --prefix ../web run check:editor-artifacts
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web test && npm --prefix ../../../web run check:editor-artifacts
 
   test-moddable:
     needs: changes
-    if: needs.changes.outputs.firmware == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.firmware == 'true'
     # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
     strategy:
@@ -134,17 +131,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            ./firmware/dist/tmp/lin
-            ./firmware/dist/bin/lin
+            ./firmware/ports/moddable/dist/tmp/lin
+            ./firmware/ports/moddable/dist/bin/lin
           key: ${{ steps.setup.outputs.moddable-cache-key }}-lin-tests-v2-shard-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: |
             ${{ steps.setup.outputs.moddable-cache-key }}-lin-tests-v2-shard-${{ matrix.shard }}-
       - name: Run manifest preflight
         if: matrix.shard == 0
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check manifest
       - name: Run Moddable module tests
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         env:
           STACKCHAN_MODULE_TEST_SHARD_INDEX: ${{ matrix.shard }}
           STACKCHAN_MODULE_TEST_SHARD_TOTAL: 2
@@ -153,7 +150,7 @@ jobs:
 
       - name: Build package MOD regression fixtures
         if: matrix.shard == 0
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check package
 
       - name: Upload simulator test logs
@@ -162,13 +159,13 @@ jobs:
         with:
           name: moddable-simulator-logs-${{ matrix.shard }}
           path: |
-            firmware/dist/test-logs
-            firmware/dist/package-mod-regression/**/build.log
+            firmware/ports/moddable/dist/test-logs
+            firmware/ports/moddable/dist/package-mod-regression/**/build.log
           if-no-files-found: warn
 
   test-smoke:
     needs: changes
-    if: needs.changes.outputs.firmware == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.firmware == 'true'
     # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
     env:
@@ -183,50 +180,43 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            ./firmware/dist/tmp/lin
-            ./firmware/dist/bin/lin
+            ./firmware/ports/moddable/dist/tmp/lin
+            ./firmware/ports/moddable/dist/bin/lin
           key: ${{ steps.setup.outputs.moddable-cache-key }}-lin-smoke-v1-${{ github.sha }}
           restore-keys: |
             ${{ steps.setup.outputs.moddable-cache-key }}-lin-smoke-v1-
       - name: Smoke test Linux simulator startup
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run smoke:lin
       - name: Compare native Avatar DSL pixels and lifecycle
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run test:avatar-dsl:native:render
       - name: Compare strict groups, continuous damage, and historical preset pixels
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run test:avatar-dsl:groups:rotations
       - name: Smoke test mini app on Linux simulator
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run smoke:mini-app:lin
 
   test:
     if: always()
-    needs:
-      - changes
-      - test-fast
-      - test-moddable
-      - test-smoke
+    needs: [changes, test-fast, biome, test-moddable, test-smoke, web-visual]
     runs-on: ubuntu-latest
     steps:
       - name: Verify test job results
         env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          FAST_RESULT: ${{ needs.test-fast.result }}
-          MODDABLE_RESULT: ${{ needs.test-moddable.result }}
-          SMOKE_RESULT: ${{ needs.test-smoke.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          if [[ "$CHANGES_RESULT" != "success" || "$FAST_RESULT" != "success" ]]; then
-            echo "Required test job failed: changes=$CHANGES_RESULT fast=$FAST_RESULT"
-            exit 1
-          fi
-          for result in "$MODDABLE_RESULT" "$SMOKE_RESULT"; do
-            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
-              echo "Firmware test job failed: moddable=$MODDABLE_RESULT smoke=$SMOKE_RESULT"
-              exit 1
-            fi
-          done
+          node <<'JS'
+          const jobs = JSON.parse(process.env.RESULTS)
+          const firmware = jobs.changes.outputs.firmware
+          if (!['true', 'false'].includes(firmware)) throw Error('Missing firmware selection')
+          for (const name of ['changes', 'test-fast', 'web-visual', 'biome', 'test-moddable', 'test-smoke']) {
+            const optional = ['biome', 'test-moddable', 'test-smoke'].includes(name)
+            const expected = optional && firmware === 'false' ? 'skipped' : 'success'
+            if (jobs[name]?.result !== expected) throw Error(name + ' expected ' + expected)
+          }
+          JS
 
   web-visual:
     # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
@@ -237,22 +227,22 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          target-branch: "10.1.1"
+          target-branch: "10.5.0"
           install-emscripten: "true"
       - name: Install web test dependencies
-        working-directory: ./firmware
-        run: npm --prefix ../web ci
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web ci
       - name: Audit web dependencies
-        working-directory: ./firmware
-        run: npm --prefix ../web audit --audit-level=high
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web audit --audit-level=high
       - name: Build WebAssembly simulator
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --check wasm
       - name: Run responsive and editor browser tests
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: |
-          npm --prefix ../web run test:visual
-          npm --prefix ../web run test:i18n-visual
+          npm --prefix ../../../web run test:visual
+          npm --prefix ../../../web run test:i18n-visual
       - name: Upload browser screenshots
         if: always()
         uses: actions/upload-artifact@v7

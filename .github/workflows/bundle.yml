@@ -16,20 +16,6 @@ on:
       - ".github/workflows/bundle.yml"
       - ".github/workflows/cloudflare-preview.yml"
   pull_request:
-    branches:
-      - develop
-      - feat/webrtc-runtime-coexistence
-      - main
-    paths:
-      - "firmware/**"
-      - "web/**"
-      - "**/*.kicad_sch"
-      - "**/*.kicad_pcb"
-      - "schematics/**/*.kibot.yaml"
-      - ".github/scripts/**"
-      - ".github/actions/setup/action.yml"
-      - ".github/workflows/bundle.yml"
-      - ".github/workflows/cloudflare-preview.yml"
 
 permissions:
   contents: read
@@ -39,7 +25,74 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.select.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            .github/scripts
+            firmware/ports/moddable/scripts/lib
+          persist-credentials: false
+      - id: select
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/pr-gate.mjs select
+
+  tests:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).tests
+    uses: ./.github/workflows/build.yml
+    with:
+      firmware: ${{ fromJSON(needs.classify.outputs.plan).moddable }}
+
+  cores3:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).cores3
+    uses: ./.github/workflows/cores3-idf.yml
+
+  editor:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).editor
+    uses: ./.github/workflows/avatar-dsl-editor.yml
+
+  cases:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).cases
+    uses: ./.github/workflows/solidcraft.yml
+
+  schematics:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).schematics
+    uses: ./.github/workflows/build-schematics.yml
+
+  release:
+    needs: classify
+    if: github.event_name == 'pull_request' && fromJSON(needs.classify.outputs.plan).release
+    uses: ./.github/workflows/build-release-assets.yml
+
+  quality:
+    name: ${{ github.event_name == 'pull_request' && 'PR quality' || 'No PR on push' }}
+    if: always() && github.event_name == 'pull_request'
+    needs: [classify, tests, cores3, editor, cases, schematics, release, firmware, web, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts
+            firmware/ports/moddable/scripts/lib
+          persist-credentials: false
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: node .github/scripts/pr-gate.mjs verify
+
   firmware:
+    needs: classify
+    if: github.event_name == 'push' || fromJSON(needs.classify.outputs.plan).bundle
     name: Release build (${{ matrix.target }})
     # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
@@ -59,6 +112,9 @@ jobs:
           - target: m5stackchan_cores3
             command: npm run build:release:m5stackchan_cores3
             bundle: true
+          - target: m5stack_stopwatch
+            command: npm run build:release:m5stack_stopwatch
+            bundle: true
           - target: stackchan_rt
             command: npm run build:release:stackchan_rt
             bundle: false
@@ -72,17 +128,17 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          target-branch: "10.1.1"
+          target-branch: "10.5.0"
       - name: Prepare pinned WebRTC sources
         if: matrix.target == 'm5stack_cores3' || matrix.target == 'm5stackchan_cores3'
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run setup:webrtc
       - name: Build release firmware
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && ${{ matrix.command }}
       - name: Verify Avatar DSL ESP32 ABI for all rotations
         if: matrix.target == 'm5stackchan_cores3'
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: |
           source "$HOME/.local/share/xs-dev-export.sh"
           source "$IDF_PATH/export.sh"
@@ -92,10 +148,12 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: firmware-bundle-target-${{ matrix.target }}
-          path: ./firmware/dist/bundle-targets
+          path: ./firmware/ports/moddable/dist/bundle-targets
           if-no-files-found: error
 
   web:
+    needs: classify
+    if: github.event_name == 'push' || fromJSON(needs.classify.outputs.plan).bundle
     name: Bundle web artifacts
     # Match the Ubuntu 24.04 / Python 3.12 ESP-IDF toolchain cache.
     runs-on: ubuntu-24.04
@@ -103,30 +161,35 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Setup
         uses: ./.github/actions/setup
         with:
-          target-branch: "10.1.1"
+          target-branch: "10.5.0"
           install-emscripten: "true"
       - name: Install web dependencies
-        working-directory: ./firmware
-        run: npm --prefix ../web ci
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web ci
       - name: Rebuild editor tools for release verification
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run build:editor-tools
       - name: Verify release editor tools
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: |
-          npm --prefix ../web run check:editor-artifacts
+          npm --prefix ../../../web run check:editor-artifacts
           git diff --exit-code -- ':(top)web/editor/vendor/tools.js' ':(top)web/editor/vendor/tools.wasm'
       - name: Build WASM simulator firmware
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && npm run build:wasm
       - name: Build web application
-        working-directory: ./firmware
-        run: npm --prefix ../web run build
+        working-directory: ./firmware/ports/moddable
+        run: npm --prefix ../../../web run build
+      - name: Build changed example MODs
+        if: github.event_name == 'pull_request'
+        working-directory: ./firmware/ports/moddable
+        run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/preflight.mjs --pr-mods
       - name: Build and stage official Gallery MOD archives
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: source "$HOME/.local/share/xs-dev-export.sh" && node scripts/build-gallery-mods.mjs
       - name: Upload web application
         uses: actions/upload-artifact@v7
@@ -159,16 +222,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: firmware-bundle-target-*
-          path: ./firmware/dist/bundle-targets
+          path: ./firmware/ports/moddable/dist/bundle-targets
           merge-multiple: true
       - name: Package firmware bundle
-        working-directory: ./firmware
+        working-directory: ./firmware/ports/moddable
         run: npm run bundle:package
       - name: Upload firmware bundle
         uses: actions/upload-artifact@v7
         with:
           name: firmware-bundle
-          path: ./firmware/host/app/tech.moddable.stackchan
+          path: ./firmware/ports/moddable/host/app/tech.moddable.stackchan
           if-no-files-found: error
       - name: Download web application
         uses: actions/download-artifact@v8
@@ -180,7 +243,7 @@ jobs:
         run: >-
           node .github/scripts/update-pages-bundle.mjs
           ./web/dist
-          ./firmware/host/app/tech.moddable.stackchan
+          ./firmware/ports/moddable/host/app/tech.moddable.stackchan
           ./docs/specs/stackchan-mod.schema.json
           .
           pages-preview

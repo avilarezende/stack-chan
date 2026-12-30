@@ -8,7 +8,7 @@ inputs:
   target-branch:
     description: "Target branch or tag to setup environment"
     required: false
-    default: "10.1.1"
+    default: "10.5.0"
   install-emscripten:
     description: "Install Emscripten for WASM builds"
     required: false
@@ -28,10 +28,10 @@ runs:
       env:
         cache-name: cache-node-modules
       with:
-        path: ./firmware/node_modules
+        path: ./firmware/ports/moddable/node_modules
         key: ${{ runner.os }}-npm-${{ env.cache-name }}-${{ hashFiles('**/package-lock.json') }}
     - run: npm ci
-      working-directory: ./firmware
+      working-directory: ./firmware/ports/moddable
       shell: bash
     - name: Validate setup inputs
       env:
@@ -60,7 +60,7 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
         INPUT_TARGET_BRANCH: ${{ inputs.target-branch }}
         RUNNER_OS_NAME: ${{ runner.os }}
-        XSL_PATCH_HASH: ${{ hashFiles('firmware/patches/moddable-10.1.1-xsl-key-budget.patch') }}
+        XSL_PATCH_HASH: ${{ hashFiles('firmware/ports/moddable/patches/moddable-10.5.0-xsl-key-budget.patch') }}
       run: |
         set -euo pipefail
         github_api_get() {
@@ -96,7 +96,7 @@ runs:
         echo "MODDABLE_TARGET_REF=$REF" >> "$GITHUB_ENV"
         echo "moddable_cache_key=$MODDABLE_CACHE_KEY" >> "$GITHUB_ENV"
         BUILD_CACHE_KEY="$MODDABLE_CACHE_KEY"
-        if [[ "$MODDABLE_SHA" == "61c84af99c4f6b4ee191862fa1d07cb284caaf50" ]]; then
+        if [[ "$MODDABLE_SHA" == "5ecb509b60e88d3313044f8f2c725e4d14c06b88" ]]; then
           echo "apply-xsl-patch=true" >> "$GITHUB_OUTPUT"
           BUILD_CACHE_KEY="$BUILD_CACHE_KEY-xsl-$XSL_PATCH_HASH"
         fi
@@ -119,14 +119,14 @@ runs:
         git -C "$HOME/.local/share/moddable" fetch origin "$MODDABLE_TARGET_REF"
         git -C "$HOME/.local/share/moddable" checkout --detach FETCH_HEAD
         echo "Installed Moddable ref: $(git -C "$HOME/.local/share/moddable" describe --tags --always)"
-      working-directory: ./firmware
+      working-directory: ./firmware/ports/moddable
       shell: bash
     - name: install ESP32
       if: inputs.install-moddable == 'true' && steps.restore-cache-moddable.outputs.cache-hit != 'true'
       run: |
         sudo apt-get update
         source $HOME/.local/share/xs-dev-export.sh && npm run setup -- --device=esp32
-      working-directory: ./firmware
+      working-directory: ./firmware/ports/moddable
       shell: bash
     - name: install fontbm
       if: inputs.install-moddable == 'true' && steps.restore-cache-moddable.outputs.cache-hit != 'true'
@@ -149,6 +149,6 @@ runs:
         key: ${{ env.moddable_cache_key }}-fontbm2
     - name: Build the patched Moddable linker
       if: steps.resolve_moddable.outputs.apply-xsl-patch == 'true'
-      working-directory: ./firmware
+      working-directory: ./firmware/ports/moddable
       shell: bash
       run: source "$HOME/.local/share/xs-dev-export.sh" && npm run setup:xsl
