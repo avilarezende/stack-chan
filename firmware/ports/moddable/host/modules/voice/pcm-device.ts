@@ -96,8 +96,24 @@ function createCapture(
             break
           }
           const count = Math.min(remaining, chunkSize) & ~1
+          if (count < 2) break
           const bytes = count === chunkSize ? slots[slot] : slots[slot].subarray(0, count)
-          if (!this.read(bytes)) break
+          // AudioIn throws "invalid size" when the view is larger than currently
+          // buffered bytes. Catch it here so an unhandled abort cannot boot-loop.
+          let readOk = false
+          try {
+            readOk = !!this.read(bytes)
+          } catch (error) {
+            const message =
+              error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+                ? (error as { message: string }).message
+                : String(error)
+            trace(`[pcm] AudioIn.read failed: ${message}\n`)
+            input.end(voiceError('input_overrun', message))
+            stopMic()
+            break
+          }
+          if (!readOk) break
           remaining -= count
           if (onLevel) onLevel({ direction: 'input', value: pcmLevel(bytes) })
           try {

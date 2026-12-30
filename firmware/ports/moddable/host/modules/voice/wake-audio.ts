@@ -16,6 +16,13 @@ type OpenOptions = {
 
 const format: PcmFormat = { encoding: 'pcm_s16le', sampleRate: 16_000, channels: 1 }
 const budget = { maxBufferedMs: 100, maxBufferedBytes: 6400 }
+const HEARTBEAT_FRAMES = 50
+
+function wakeLog(message: string) {
+  // Moddable provides `trace`; Node unit tests do not — never throw from diagnostics.
+  const log = (globalThis as { trace?: (...messages: (string | number | boolean)[]) => void }).trace
+  if (typeof log === 'function') log(message)
+}
 
 /** Standby receives only local PCM. Its owner cannot stream to the new conversation. */
 export async function openLocalWake(
@@ -28,6 +35,9 @@ export async function openLocalWake(
   let reader: ReturnType<typeof attachSource> | undefined
   let closing: Promise<void> | undefined
   let feeding = true
+  let frames = 0
+  let lastHeartbeat = 0
+  let detectChecks = 0
   const owner = {
     close() {
       if (!closing) {
@@ -54,6 +64,9 @@ export async function openLocalWake(
     },
   }
   try {
+    // Acquire the mic before loading WakeNet so PCM buffers are allocated while the
+    // heap is still contiguous. Loading the model first (then allocating) starved the
+    // Piu onIdle/render path on generic CoreS3 after startup completed.
     lease = await microphone.runtime.acquire(
       microphone,
       speaker,
@@ -88,7 +101,22 @@ export async function openLocalWake(
           ended()
           return
         }
+        frames += 1
+        detectChecks += 1
+        if (frames - lastHeartbeat >= HEARTBEAT_FRAMES) {
+          lastHeartbeat = frames
+          let peak = 0
+          for (let i = 0; i + 1 < bytes.byteLength; i += 2) {
+            let sample = bytes[i] | (bytes[i + 1] << 8)
+            if (sample >= 0x8000) sample -= 0x10000
+            const abs = sample < 0 ? -sample : sample
+            if (abs > peak) peak = abs
+          }
+          // WakeNet has no public score API; peak PCM is a stand-in that mic energy reaches detect().
+          wakeLog(`[wake] heartbeat frames=${frames} checks=${detectChecks} bytes=${bytes.byteLength} peak=${peak}\n`)
+        }
         if (detected) {
+          wakeLog(`[wake] detect hit frames=${frames} checks=${detectChecks}\n`)
           feeding = false
           onWake()
         }
@@ -96,6 +124,7 @@ export async function openLocalWake(
       ended,
       ended,
     )
+    wakeLog('[wake] listening\n')
   } catch (error) {
     await owner.close()
     if (lease) {

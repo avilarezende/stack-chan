@@ -169,6 +169,9 @@
       "defines": {
         "liveaudio": {
           "prefill": 400
+        },
+        "xs": {
+          "abortHook": 1
         }
       }
     },

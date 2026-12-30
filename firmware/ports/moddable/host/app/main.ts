@@ -42,8 +42,48 @@ type GlobalEnvironment = {
   button?: Partial<Record<'a' | 'c', DeviceButton>> & Pick<NonNullable<RuntimeInputConstructorParam['button']>, 'power'>
 }
 
-const globalEnv = globalThis as typeof globalThis & GlobalEnvironment
+const globalEnv = globalThis as typeof globalThis &
+  GlobalEnvironment & {
+    abort?: (message: string, exception?: { message?: string; stack?: string }) => boolean
+  }
 const noopButtonHandler = () => undefined
+
+function errorDetail(value: unknown): { message: string; stack: string } {
+  if (value && typeof value === 'object') {
+    const record = value as { message?: unknown; stack?: unknown }
+    return {
+      message: typeof record.message === 'string' ? record.message : '',
+      stack: typeof record.stack === 'string' ? record.stack : '',
+    }
+  }
+  if (typeof value === 'string') return { message: value, stack: '' }
+  return { message: '', stack: '' }
+}
+
+function installXsAbortHook(): void {
+  // Requires defines.xs.abortHook. The SDK clears mxException before calling abort,
+  // then re-reads it when the hook returns true — that throws and recurses. Log once,
+  // return false to skip that path, then restart from JS.
+  let aborting = false
+  globalEnv.abort = (message, exception) => {
+    if (aborting) return false
+    aborting = true
+    try {
+      const detail = errorDetail(exception)
+      const reason = typeof message === 'string' ? message : ''
+      trace(`[xs] abort ${reason}${detail.message ? ` ${detail.message}` : ''}\n`)
+      if (detail.stack) trace(`[xs] stack ${detail.stack}\n`)
+    } catch {
+      // Never throw from the abort hook; recursion overflows the JS stack.
+    }
+    try {
+      System.restart?.()
+    } catch {
+      // Fall through; returning false already avoids the SDK's recursive path.
+    }
+    return false
+  }
+}
 
 function installPlatformInputBridge(): void {
   if (!Modules.has('wasm-button-bridge')) return
@@ -157,7 +197,16 @@ async function main() {
     }
     dockRuntime = startStackchanDock(Modules, loadModConfig())
     if (dockRuntime) trace('[main] Stackchan Dock started\n')
-    installPlatformInputBridge()
+    try {
+      installPlatformInputBridge()
+    } catch (error) {
+      trace(`[main] platform input bridge skipped ${startupErrorClass(error)}\n`)
+    }
+    try {
+      installXsAbortHook()
+    } catch (error) {
+      trace(`[main] abort hook skipped ${startupErrorClass(error)}\n`)
+    }
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     if (Modules.has('axp2101-power-capture')) {
@@ -240,7 +289,12 @@ async function main() {
     } catch (closeError) {
       trace(`[main] cleanup error ${startupErrorClass(closeError)}\n`)
     }
-    trace(`[main] startup failed phase=${phase} error=${startupErrorClass(error)}\n`)
+    {
+      const detail = errorDetail(error)
+      trace(`[main] startup failed phase=${phase} error=${startupErrorClass(error)}\n`)
+      if (detail.message) trace(`[main] startup message ${detail.message}\n`)
+      if (detail.stack) trace(`[main] startup stack ${detail.stack}\n`)
+    }
     if (
       globalEnv.application === failedApplication &&
       (!failedApplication ||
@@ -250,7 +304,9 @@ async function main() {
         showStartupError({ phase, error, onRestart: () => System.restart?.() })
         installStartupModManagerShortcut()
       } catch (displayError) {
+        const detail = errorDetail(displayError)
         trace(`[main] startup error display failed ${startupErrorClass(displayError)}\n`)
+        if (detail.stack) trace(`[main] startup error display stack ${detail.stack}\n`)
       }
     }
     throw error
