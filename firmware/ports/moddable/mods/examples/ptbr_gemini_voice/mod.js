@@ -88,8 +88,12 @@ export default defineMod({
       const microphone = context.audio.microphone
       const speaker = context.audio.speaker
       const support = Voice.getWakeWordSupport?.(microphone, speaker)
-      if (!support) return
+      if (!support) {
+        trace('[wake] support unavailable\n')
+        return
+      }
       try {
+        trace('[wake] opening detector\n')
         detector = await support.openDetector(
           () => {
             void onWake()
@@ -101,16 +105,18 @@ export default defineMod({
           },
         )
         if (detector && 'status' in detector) {
+          trace(`[wake] unavailable status=${detector.status}\n`)
           detector = undefined
           return
         }
-        // Defer past host "app behaviors ready" so the first Style/font load cannot
-        // race the post-WakeNet AudioIn path that previously aborted startup.
+        // Let the face paint at least one frame before the first balloon Style load.
         Timer.set(() => {
           showBalloon(context, `Diga "${wakeWordPhrase(wakeConfig)}"`)
-        }, 1500)
-      } catch {
+        }, 500)
+      } catch (error) {
         detector = undefined
+        const message = error && typeof error === 'object' && typeof error.message === 'string' ? error.message : error
+        trace(`[wake] open failed: ${message}\n`)
         showBalloon(context, 'Palavra de ativação indisponível')
       }
     }
@@ -234,6 +240,10 @@ export default defineMod({
       })
     }
 
-    await startListening()
+    // Defer wake/mic open until after setup returns so Piu can paint the face and
+    // process touch before AudioIn+WakeNet callbacks contend for the XS thread.
+    Timer.set(() => {
+      void startListening()
+    }, 0)
   },
 })

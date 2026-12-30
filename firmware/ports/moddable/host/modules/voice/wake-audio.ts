@@ -16,6 +16,12 @@ type OpenOptions = {
 
 const format: PcmFormat = { encoding: 'pcm_s16le', sampleRate: 16_000, channels: 1 }
 const budget = { maxBufferedMs: 100, maxBufferedBytes: 6400 }
+const HEARTBEAT_FRAMES = 50
+
+function wakeLog(message: string) {
+  // Moddable provides `trace`; Node unit tests do not — never throw from diagnostics.
+  if (typeof globalThis.trace === 'function') globalThis.trace(message)
+}
 
 /** Standby receives only local PCM. Its owner cannot stream to the new conversation. */
 export async function openLocalWake(
@@ -28,6 +34,8 @@ export async function openLocalWake(
   let reader: ReturnType<typeof attachSource> | undefined
   let closing: Promise<void> | undefined
   let feeding = true
+  let frames = 0
+  let lastHeartbeat = 0
   const owner = {
     close() {
       if (!closing) {
@@ -53,15 +61,10 @@ export async function openLocalWake(
       return closing
     },
   }
-  let micAttempted = false
   try {
-    // Load WakeNet before opening AudioIn so the model allocation cannot race
-    // with the first onReadable/read callback (which aborts as "invalid size"
-    // on generic CoreS3 when heap is tight during/just after model load).
-    detector = createDetector()
-    detector.start()
-    if (!scope.isCurrent()) return owner
-    micAttempted = true
+    // Acquire the mic before loading WakeNet so PCM buffers are allocated while the
+    // heap is still contiguous. Loading the model first (then allocating) starved the
+    // Piu onIdle/render path on generic CoreS3 after startup completed.
     lease = await microphone.runtime.acquire(
       microphone,
       speaker,
@@ -75,6 +78,9 @@ export async function openLocalWake(
       lease.input.format.channels !== format.channels
     )
       throw new Error('Wake PCM format unavailable')
+    detector = createDetector()
+    detector.start()
+    if (!scope.isCurrent()) return owner
     const ended = () => {
       if (!feeding || !scope.isCurrent()) return
       feeding = false
@@ -93,6 +99,11 @@ export async function openLocalWake(
           ended()
           return
         }
+        frames += 1
+        if (frames - lastHeartbeat >= HEARTBEAT_FRAMES) {
+          lastHeartbeat = frames
+          wakeLog(`[wake] heartbeat frames=${frames} bytes=${bytes.byteLength}\n`)
+        }
         if (detected) {
           feeding = false
           onWake()
@@ -101,21 +112,18 @@ export async function openLocalWake(
       ended,
       ended,
     )
+    wakeLog('[wake] listening\n')
   } catch (error) {
     await owner.close()
     if (lease) {
       // Fault after acquiring: notify and return the positively released lease,
       // not a false claim that ownership was never acquired.
       if (scope.isCurrent()) onEnd()
-    } else if (error && typeof error === 'object' && 'code' in error && error.code === 'device_busy') {
-      // Mic was never claimed. WakeNet may have loaded first; close() already released it.
-      return { status: 'unavailable', ownership: 'not-acquired' }
-    } else if (detector && !micAttempted) {
-      // Detector failed before the mic lease. Soft-disable wake after positive release.
-      if (scope.isCurrent()) onEnd()
     } else {
-      // Other pre-lease failures can come from a partial capture open with uncertain ownership.
-      throw error
+      // The runtime reports device_busy before any local claim. Other failures
+      // can come from a partial capture open with uncertain hardware ownership.
+      if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'device_busy') throw error
+      return { status: 'unavailable', ownership: 'not-acquired' }
     }
   }
   return owner

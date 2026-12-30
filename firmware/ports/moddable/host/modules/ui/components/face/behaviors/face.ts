@@ -122,9 +122,17 @@ export class FaceBehavior extends Behavior {
     this.#skinPalette = palette
   }
 
+  #heartbeatTicks = 0
+
   onTimeChanged(container: PiuContainer) {
     if (this.#paused || !this.#motionsEnabled) {
       return
+    }
+    this.#heartbeatTicks += 1
+    // ~5s at the usual 50–100 ms face interval without depending on wall clock.
+    if (this.#heartbeatTicks >= 50) {
+      this.#heartbeatTicks = 0
+      trace(`[ui] face heartbeat emotion=${this.#current.emotion}\n`)
     }
     const interval = container.interval ?? this.intervalMs
     copyFaceState(this.#desired, this.#current)

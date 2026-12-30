@@ -353,4 +353,31 @@ assert(
   appDrivenLeftEyelid.fillOutline !== initialAppDrivenEyelid,
   'AppController-hosted face should update eyelid outlines for blinking',
 )
+
+// Device-like smoke: render loop keeps ticking and face touch bubbles to the app.
+const interactionFace = new SimpleFace({ intervalMs: 33 }) as PiuNode & {
+  bubble?: (id: string) => void
+}
+const bubbled: string[] = []
+interactionFace.bubble = (id) => {
+  bubbled.push(id)
+}
+const interactionBehavior = interactionFace.behavior as {
+  onCreate?: (node: PiuNode) => void
+  onDisplaying?: (node: PiuNode) => void
+  onTimeChanged?: (node: PiuNode) => void
+  onTouchEnded?: (node: PiuNode) => void
+}
+interactionBehavior.onCreate?.(interactionFace)
+interactionBehavior.onDisplaying?.(interactionFace)
+const interactionTop = topOf(interactionFace)
+let interactionMoved = false
+for (let i = 0; i < 60; i++) {
+  interactionBehavior.onTimeChanged?.(interactionFace)
+  interactionMoved ||= topOf(interactionFace) !== interactionTop
+}
+assert(interactionMoved, 'face render loop should keep updating after display')
+interactionBehavior.onTouchEnded?.(interactionFace)
+equal(bubbled[0], 'onFaceTouch', 'face touch should bubble onFaceTouch for the app layer')
+
 trace('@@STACKCHAN_TEST:PASS@@\n')

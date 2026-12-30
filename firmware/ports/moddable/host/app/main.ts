@@ -31,6 +31,7 @@ import {
   showWiFiRecoveryChoice,
   startupErrorClass,
 } from 'startup-splash'
+import Timer from 'timer'
 import { applyTimezone } from 'timezone-settings'
 
 type DeviceButton = {
@@ -273,6 +274,15 @@ async function main() {
     })
     trace('[main] app behaviors ready\n')
     unsubscribeShortcut = installModManagerShortcut(context.input.button?.power)
+    // Confirms the XS timer/UI loop stays alive after MOD setup (distinct from [power]).
+    let uiTicks = 0
+    const uiHeartbeat = Timer.repeat(() => {
+      uiTicks += 1
+      const app = globalEnv.application
+      const hasContent = Boolean(app?.first)
+      trace(`[ui] loop heartbeat n=${uiTicks} content=${hasContent ? 1 : 0}\n`)
+    }, 5000)
+    context.lifecycle.onClose(() => Timer.clear(uiHeartbeat))
   } catch (error) {
     // A newer/disposed view during async cleanup owns its screen. Do not
     // replace it with an older startup attempt's failure.
