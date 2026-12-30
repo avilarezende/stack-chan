@@ -14,20 +14,20 @@ const defaultOptions = {
   left: 0,
   right: 0,
   bottom: 4,
-  height: 72,
+  height: 60,
   paddingX: 4,
   paddingY: 4,
   radius: 6,
   text: '',
-  charWidth: 16,
-  lineHeight: 36,
+  charWidth: 14,
+  lineHeight: 28,
 }
 
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-32'
-  return 'k8x12-24'
+  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-24'
+  return 'k8x12-12'
 }
 
 const CLEAR_COLOR = 'transparent'

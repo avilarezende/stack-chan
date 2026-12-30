@@ -112,7 +112,7 @@ npm run mod -- mods/examples/camera_face_follow/manifest.json
 
 A detecção é local e aproximada (região de pele em fotos 160×120). Os olhos na tela acompanham a pessoa. Sem servos, o pescoço não se move.
 
-Os balões de fala em `pt-BR` usam a fonte `StackchanLatin-32`. O MOD de voz força essa fonte mesmo se o idioma da interface ainda estiver em japonês. O texto longo quebra em várias linhas dentro do balão.
+Os balões de fala em `pt-BR` usam a fonte `StackchanLatin-24`. O MOD de voz força essa fonte mesmo se o idioma da interface ainda estiver em japonês. O tamanho 32 esgotava a RAM interna do CoreS3 genérico logo após carregar o WakeNet e reiniciava o aparelho. O texto longo quebra em várias linhas dentro do balão.
 
 ## Tela e energia
 
@@ -124,11 +124,13 @@ O boot loop da câmera do build anterior também apagava a tela a cada reset. Is
 
 ## Áudio da conversa
 
-A conversa Gemini usa 16 kHz no microfone e no alto-falante. O firmware espera cerca de 300 ms de áudio antes de começar a tocar, para absorver atrasos curtos da rede. O serial mostra:
+A conversa Gemini usa 16 kHz no microfone e no alto-falante. O buffer de reprodução tem 800 ms, com cerca de 400 ms de pré-preenchimento, para absorver atrasos curtos da rede. O decoder Opus (`Adec`) roda com prioridade alta no core 0. O serial mostra:
 
 - `[wake] detected` quando a palavra de ativação é reconhecida
-- `[gemini] connect begin`, `[gemini] connected` e `[gemini] disconnect reason=...`
-- uma linha por segundo com quadros do microfone, bytes recebidos, underrun, overrun e memória livre
+- `[gemini] connect begin`, `[gemini] connected`, eventos do servidor e `[gemini] disconnect reason=...`
+- uma linha por segundo com `micLevel`/`txFps`/`rxBps`/`rxChunks`/`rxGapMs`/`bufferedMs`/`underruns` e memória livre
+- `[gemini] watchdog ...` se não houver áudio nem eventos do servidor por 45 s (a sessão encerra e volta à palavra de ativação)
+- `[xs] abort ...` se o XS reiniciar (fonte/heap), graças ao `abortHook` do CoreS3 genérico
 
 O chiado ou a fala picada ainda precisa ser confirmado no aparelho com esse log.
 

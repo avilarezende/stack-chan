@@ -127,7 +127,7 @@
       {
         "source": "../modules/ui/assets/fonts/StackchanLatin-Regular",
         "name": "StackchanLatin",
-        "size": 32,
+        "size": 24,
         "characters": " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-.:_%[]",
         "blocks": [],
         "localization": true,
@@ -169,6 +169,9 @@
       "defines": {
         "liveaudio": {
           "prefill": 400
+        },
+        "xs": {
+          "abortHook": 1
         }
       }
     },

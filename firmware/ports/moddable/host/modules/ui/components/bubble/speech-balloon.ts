@@ -23,20 +23,20 @@ let bubbleSkinCache: Map<string, PiuSkin> | null = null
 let textStyleCache: Map<string, PiuStyle> | null = null
 
 const defaultOptions = {
-  left: 10,
-  right: 10,
-  bottom: 8,
-  minHeight: 96,
-  paddingX: 14,
-  paddingY: 12,
+  left: 12,
+  right: 12,
+  bottom: 10,
+  minHeight: 80,
+  paddingX: 16,
+  paddingY: 10,
   text: 'Hello from Stack-chan',
 }
 
 function defaultBalloonFont(): string {
   const locale = getLocalizationLanguage()
   if (locale === 'zh-CN') return 'StackchanCJK-12'
-  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-32'
-  return 'k8x12-24'
+  if (locale === 'pt-BR' || locale === 'en') return 'StackchanLatin-24'
+  return 'k8x12-12'
 }
 
 type SpeechBalloonTail = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'

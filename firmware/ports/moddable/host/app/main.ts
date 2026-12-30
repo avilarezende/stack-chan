@@ -42,8 +42,20 @@ type GlobalEnvironment = {
   button?: Partial<Record<'a' | 'c', DeviceButton>> & Pick<NonNullable<RuntimeInputConstructorParam['button']>, 'power'>
 }
 
-const globalEnv = globalThis as typeof globalThis & GlobalEnvironment
+const globalEnv = globalThis as typeof globalThis &
+  GlobalEnvironment & {
+    abort?: (message: string, exception?: { message?: string; stack?: string }) => boolean
+  }
 const noopButtonHandler = () => undefined
+
+function installXsAbortHook(): void {
+  // Requires defines.xs.abortHook on the platform. Logs the abort reason before esp_restart.
+  globalEnv.abort = (message, exception) => {
+    const detail = exception?.message ?? exception?.stack ?? ''
+    trace(`[xs] abort ${message}${detail ? ` ${detail}` : ''}\n`)
+    return true
+  }
+}
 
 function installPlatformInputBridge(): void {
   if (!Modules.has('wasm-button-bridge')) return
@@ -158,9 +170,10 @@ async function main() {
     dockRuntime = startStackchanDock(Modules, loadModConfig())
     if (dockRuntime) trace('[main] Stackchan Dock started\n')
     installPlatformInputBridge()
+    installXsAbortHook()
     initializeLocalization(loadPreferences(DOMAIN.ui).language)
     trace(
-      `[ui] locale=${loadPreferences(DOMAIN.ui).language ?? 'default'} balloonFont=${loadPreferences(DOMAIN.ui).language === 'pt-BR' || loadPreferences(DOMAIN.ui).language === 'pt' || loadPreferences(DOMAIN.ui).language === 'en' ? 'StackchanLatin-32' : 'locale-default'}\n`,
+      `[ui] locale=${loadPreferences(DOMAIN.ui).language ?? 'default'} balloonFont=${loadPreferences(DOMAIN.ui).language === 'pt-BR' || loadPreferences(DOMAIN.ui).language === 'pt' || loadPreferences(DOMAIN.ui).language === 'en' ? 'StackchanLatin-24' : 'locale-default'}\n`,
     )
     applyDisplayBrightness(loadPreferences(DOMAIN.ui).brightness)
     if (Modules.has('axp2101-power-capture')) {

@@ -63,6 +63,8 @@ export async function startGeminiLive(robot, settings) {
   let lastRendered = 0
   let lastEncoded = 0
   let lastMessages = 0
+  let lastUnderruns = 0
+  let lastRxChunks = 0
   let lastStatsAt = Date.now()
   let lastRxAt = 0
   let watchdogTimer
@@ -82,19 +84,27 @@ export async function startGeminiLive(robot, settings) {
     const rendered = Number(stats.renderedSamples ?? 0)
     const encoded = Number(stats.encodedFrames ?? 0)
     const messages = Number(stats.dataMessages ?? 0)
-    if (rendered > lastRendered || messages > lastMessages) lastRxAt = now
+    const rxChunks = Number(stats.rxChunks ?? 0)
+    const underruns = Number(stats.underruns ?? 0)
+    if (rendered > lastRendered || messages > lastMessages || rxChunks > lastRxChunks) lastRxAt = now
+    const quietMs = lastRxAt ? now - lastRxAt : now - lastStatsAt
     trace(
       `[gemini] ${reason} connected=${connected ? 1 : 0} micFps=${((captured - lastCaptured) / 160 / elapsed).toFixed(1)} ` +
         `micLevel=${stats.micLevel ?? 0} cleanLevel=${stats.cleanLevel ?? 0} ` +
         `txFps=${((encoded - lastEncoded) / elapsed).toFixed(1)} txBps=${(((encoded - lastEncoded) * Number(stats.sourceFrameBytes ?? 0)) / elapsed).toFixed(0)} ` +
-        `rxBps=${(((rendered - lastRendered) * 2) / elapsed).toFixed(0)} events=${messages} ` +
-        `inRate=${stats.requestedRate ?? 16000} outRate=16000 underruns=${stats.underruns ?? 0} overruns=${stats.overruns ?? 0} ` +
-        `heap=${stats.freeHeap ?? 'na'} internal=${stats.freeInternalHeap ?? 'na'} psram=${stats.freePsram ?? 'na'}\n`,
+        `rxBps=${(((rendered - lastRendered) * 2) / elapsed).toFixed(0)} rxChunks=${rxChunks - lastRxChunks} ` +
+        `rxBytes=${stats.rxChunkBytes ?? 0} rxGapMs=${stats.rxGapMs ?? 0} maxRxGapMs=${stats.maxRxGapMs ?? 0} ` +
+        `bufferedMs=${stats.bufferedMs ?? 0} quietMs=${quietMs} events=${messages} ` +
+        `inRate=${stats.requestedRate ?? 16000} outRate=16000 underruns=${underruns}(+${underruns - lastUnderruns}) ` +
+        `overruns=${stats.overruns ?? 0} heap=${stats.freeHeap ?? 'na'} internal=${stats.freeInternalHeap ?? 'na'} ` +
+        `psram=${stats.freePsram ?? 'na'}\n`,
     )
     lastCaptured = captured
     lastRendered = rendered
     lastEncoded = encoded
     lastMessages = messages
+    lastUnderruns = underruns
+    lastRxChunks = rxChunks
     lastStatsAt = now
   }
 
@@ -102,8 +112,9 @@ export async function startGeminiLive(robot, settings) {
     if (watchdogTimer !== undefined) Timer.clear(watchdogTimer)
     watchdogTimer = Timer.repeat(() => {
       if (closed || !connected) return
-      if (Date.now() - lastRxAt < 45000) return
-      trace('[gemini] watchdog no server audio or events for 45s\n')
+      const quietMs = Date.now() - lastRxAt
+      if (quietMs < 45000) return
+      trace(`[gemini] watchdog no server audio or events for ${quietMs}ms\n`)
       settings.onError?.('O Gemini não respondeu. Voltando a escutar.')
       void session.close().then(() => settings.onClosed?.())
     }, 5000)

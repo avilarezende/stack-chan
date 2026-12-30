@@ -6,8 +6,11 @@ import Preference from 'preference'
 import { startGeminiLive } from 'ptbr-gemini-live'
 import { wakeWordEnabled, wakeWordPhrase } from 'ptbr-gemini-wake'
 import * as Voice from 'stackchan/voice'
+import Timer from 'timer'
 
-const BALLOON_FONT = 'StackchanLatin-32'
+// 24px keeps the balloon readable without the Latin-32 texture spike that
+// exhausted internal RAM right after WakeNet on the generic CoreS3.
+const BALLOON_FONT = 'StackchanLatin-24'
 const BALLOON = { font: BALLOON_FONT }
 
 function readConfig() {
@@ -24,7 +27,11 @@ function ensurePtBrLanguage() {
 
 function showBalloon(context, text) {
   if (context.lifecycle.closed) return
-  context.ui.showBalloon(text, BALLOON)
+  try {
+    context.ui.showBalloon(text, BALLOON)
+  } catch (error) {
+    trace(`[ui] showBalloon failed: ${error?.message ?? error}\n`)
+  }
 }
 
 export default defineMod({
@@ -94,7 +101,10 @@ export default defineMod({
           detector = undefined
           return
         }
-        showBalloon(context, `Diga “${wakeWordPhrase(wakeConfig)}”`)
+        // Defer the first balloon so WakeNet/setup can finish before Style loads the font.
+        Timer.set(() => {
+          showBalloon(context, `Diga "${wakeWordPhrase(wakeConfig)}"`)
+        }, 250)
       } catch {
         detector = undefined
         showBalloon(context, 'Palavra de ativação indisponível')
