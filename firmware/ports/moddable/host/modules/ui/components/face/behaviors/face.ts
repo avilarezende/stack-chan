@@ -123,36 +123,63 @@ export class FaceBehavior extends Behavior {
   }
 
   #heartbeatTicks = 0
+  #drawFrames = 0
 
   onTimeChanged(container: PiuContainer) {
     if (this.#paused || !this.#motionsEnabled) {
       return
     }
-    this.#heartbeatTicks += 1
-    // ~5s at the usual 50–100 ms face interval without depending on wall clock.
-    if (this.#heartbeatTicks >= 50) {
-      this.#heartbeatTicks = 0
-      trace(`[ui] face heartbeat emotion=${this.#current.emotion}\n`)
+    try {
+      this.#heartbeatTicks += 1
+      // ~5s at the usual 50–100 ms face interval without depending on wall clock.
+      if (this.#heartbeatTicks >= 50) {
+        this.#heartbeatTicks = 0
+        trace(`[ui] face heartbeat emotion=${this.#current.emotion}\n`)
+      }
+      const interval = container.interval ?? this.intervalMs
+      copyFaceState(this.#desired, this.#current)
+      for (const motion of this.#motions) {
+        motion(interval, this.#current)
+      }
+      if (!this.#hasBaseCoordinates) {
+        this.captureBaseCoordinates(container)
+      }
+      const nextBreathOffset = Math.round(this.#current.breath * this.#breathPixels)
+      const dy = nextBreathOffset - this.#breathOffset
+      if (dy !== 0) {
+        container.moveBy(0, dy)
+        this.#breathOffset = nextBreathOffset
+      }
+      this.distributeFaceState(container)
+      // Own call-site frame counter — never patch frozen host screen.begin/end.
+      this.#drawFrames += 1
+      if (this.#drawFrames === 1 || this.#drawFrames % 30 === 0) {
+        const bounds = container.coordinates
+        const left = bounds?.left ?? 0
+        const top = bounds?.top ?? 0
+        const width = bounds?.width ?? 0
+        const height = bounds?.height ?? 0
+        trace(`[ui] face draw frames=${this.#drawFrames} bounds=${left},${top},${width}x${height}\n`)
+      }
+    } catch (error) {
+      try {
+        const message =
+          error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+            ? (error as { message: string }).message
+            : String(error)
+        trace(`[ui] face draw probe failed: ${message}\n`)
+      } catch {
+        // Never throw from diagnostics.
+      }
     }
-    const interval = container.interval ?? this.intervalMs
-    copyFaceState(this.#desired, this.#current)
-    for (const motion of this.#motions) {
-      motion(interval, this.#current)
-    }
-    if (!this.#hasBaseCoordinates) {
-      this.captureBaseCoordinates(container)
-    }
-    const nextBreathOffset = Math.round(this.#current.breath * this.#breathPixels)
-    const dy = nextBreathOffset - this.#breathOffset
-    if (dy !== 0) {
-      container.moveBy(0, dy)
-      this.#breathOffset = nextBreathOffset
-    }
-    this.distributeFaceState(container)
   }
 
   onTouchEnded(container: PiuContainer) {
-    trace('[ui] face touch ended\n')
+    try {
+      trace('[ui] face touch ended\n')
+    } catch {
+      // Diagnostics must not break touch delivery.
+    }
     container.bubble('onFaceTouch')
   }
 
