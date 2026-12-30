@@ -180,6 +180,7 @@
         "./host/modules/ui/components/face/motions/*",
         "./host/modules/ui/components/face/parts/*",
         "./host/modules/ui/components/face/parts/dog/*",
+        "./host/modules/ui/components/face/parts/cat/*",
         "./host/modules/ui/components/face/parts/image/*",
         "./host/modules/ui/state/*",
         "./host/modules/input/*",

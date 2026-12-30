@@ -19,6 +19,8 @@ test('normalizes supported language tags to firmware locales', () => {
   assert.equal(normalizeLocale('ja-JP'), 'ja')
   assert.equal(normalizeLocale('EN_us'), 'en')
   assert.equal(normalizeLocale('zh-Hans-CN'), 'zh-CN')
+  assert.equal(normalizeLocale('pt-BR'), 'pt-BR')
+  assert.equal(normalizeLocale('pt_PT'), 'pt-BR')
   assert.equal(normalizeLocale('fr'), undefined)
   assert.equal(normalizeLocale(undefined), undefined)
 })

@@ -59,7 +59,10 @@ let cached: FoundationStyles | null = null
 let cachedFont = ''
 
 export function uiFont(): string {
-  return getLocalizationLanguage() === 'zh-CN' ? 'StackchanCJK-12' : 'k8x12-12'
+  const locale = getLocalizationLanguage()
+  if (locale === 'zh-CN') return 'StackchanCJK-12'
+  if (locale === 'pt-BR') return 'StackchanLatin-12'
+  return 'k8x12-12'
 }
 
 export function uiStyles(): FoundationStyles {

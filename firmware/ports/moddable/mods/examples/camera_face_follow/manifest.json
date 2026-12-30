@@ -1,0 +1,12 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_mod.json",
+    "../../../typings/mod/manifest-host-api.json"
+  ],
+  "modules": {
+    "*": ["./mod"],
+    "camera-face-follow": "./follow",
+    "camera-face-follow-detect": "./detect",
+    "app-default-behavior/on-context-created": "./typings/default-behavior.d.ts"
+  }
+}

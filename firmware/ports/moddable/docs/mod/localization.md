@@ -2,7 +2,7 @@
 
 [日本語](./localization_ja.md)
 
-The firmware supports Japanese (`ja`), English (`en`), and Simplified Chinese (`zh-CN`).
+The firmware supports Japanese (`ja`), English (`en`), Simplified Chinese (`zh-CN`), and Brazilian Portuguese (`pt-BR`).
 The host and installed MOD use the same `context.i18n` API while keeping their catalog resources separate.
 
 ## Public API
@@ -44,7 +44,7 @@ A MOD does not need to duplicate a host message when it only uses a shared host 
 
 ## Add catalogs to a MOD
 
-Add all three JSON catalogs to the MOD directory.
+Add a JSON catalog for every supported locale to the MOD directory.
 
 ```text
 my_mod/
@@ -53,7 +53,8 @@ my_mod/
 └── strings/
     ├── en.json
     ├── ja.json
-    └── zh-CN.json
+    ├── zh-CN.json
+    └── pt-BR.json
 ```
 
 Every catalog must define the same keys and placeholder names.
@@ -122,9 +123,9 @@ Drawer Buttons currently use the host style, so arbitrary MOD-specific CJK glyph
 
 ## Add a host screen
 
-For host UI, add the same key to all three files under `host/app/strings/{ja,en,zh-CN}.json` and call `localize()` from the `localization` module.
+For host UI, add the same key to every file under `host/app/strings/{ja,en,zh-CN,pt-BR}.json` and call `localize()` from the `localization` module.
 Use `{name}` placeholders and keep placeholder names identical in every locale.
-Architecture tests verify catalog keys, placeholders, and Simplified Chinese font glyphs.
+Architecture tests verify catalog keys, placeholders, Simplified Chinese font glyphs, and Brazilian Portuguese Latin font glyphs.
 
 ## Official Moddable references
 

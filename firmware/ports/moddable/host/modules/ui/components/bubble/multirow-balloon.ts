@@ -1,4 +1,5 @@
 import { createFaceState, type FaceState, toPiuColorNumber, toPiuColorString } from 'face-state'
+import { getLocalizationLanguage } from 'localization'
 import {
   type BehaviorConstructor,
   type Container as PiuContainer,
@@ -18,9 +19,15 @@ const defaultOptions = {
   paddingY: 2,
   radius: 6,
   text: '',
-  font: 'k8x12-12',
   charWidth: 8,
   lineHeight: 12,
+}
+
+function defaultBalloonFont(): string {
+  const locale = getLocalizationLanguage()
+  if (locale === 'zh-CN') return 'StackchanCJK-12'
+  if (locale === 'pt-BR') return 'StackchanLatin-12'
+  return 'k8x12-12'
 }
 
 const CLEAR_COLOR = 'transparent'
@@ -57,7 +64,7 @@ function getTextStyle(font: string, color: number | string): PiuStyle {
 }
 
 export const MultiRowBalloon = Container.template((opts: MultiRowBalloonOptions = {}) => {
-  const o = { ...defaultOptions, ...opts }
+  const o = { ...defaultOptions, font: defaultBalloonFont(), ...opts }
   let background: PiuPort | null = null
   let bodyText: BodyText | null = null
   let currentPrimary: number | null = null

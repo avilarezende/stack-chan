@@ -94,6 +94,7 @@ for (const [locale, expectedMessage] of [
   ['ja', 'Wi-Fi接続済み: 時刻同期に失敗しました'],
   ['en', 'Wi-Fi connected; time sync failed'],
   ['zh-CN', 'Wi-Fi已连接: 时间同步失败'],
+  ['pt-BR', 'Wi-Fi conectado; falha ao sincronizar a hora'],
 ] as const) {
   setLocalizationLanguage(locale)
   const localizedApplication = showStartupSplash()

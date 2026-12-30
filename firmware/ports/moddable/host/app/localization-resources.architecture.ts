@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import * as fontkit from 'fontkit'
 
-const locales = ['ja', 'en', 'zh-CN'] as const
+const locales = ['ja', 'en', 'zh-CN', 'pt-BR'] as const
+const cjkLocales = ['ja', 'en', 'zh-CN'] as const
 const firmwareRoot = process.cwd()
 const catalogs = Object.fromEntries(
   locales.map((locale) => [
@@ -27,6 +28,7 @@ const placeholderContracts: Record<string, string[]> = {
   'settings.volumeValue': ['percent'],
   'settings.wifiStatus': ['status'],
   'splash.connecting': ['attempt', 'maxAttempts'],
+  'balloon.recordedBytes': ['bytes'],
 }
 
 test('firmware localization catalogs have matching keys and placeholders', () => {
@@ -41,23 +43,39 @@ test('firmware localization catalogs have matching keys and placeholders', () =>
   }
 })
 
-test('the Simplified Chinese UI font covers every localized firmware glyph', () => {
-  const font = fontkit.openSync(
-    join(firmwareRoot, 'host', 'modules', 'ui', 'assets', 'fonts', 'StackchanCJK-Regular.ttf'),
-  )
+function missingGlyphs(fontPath: string, localeList: readonly (typeof locales)[number][]): string[] {
+  const font = fontkit.openSync(fontPath)
   const supported = new Set(font.characterSet)
   const required = new Set(
     [
       ...Array.from({ length: 95 }, (_, index) => index + 32),
-      ...locales.flatMap((locale) =>
+      ...localeList.flatMap((locale) =>
         [...Object.values(catalogs[locale]).join('')].map((character) => character.codePointAt(0)),
       ),
     ].filter(
       (codePoint): codePoint is number => codePoint !== undefined && !/\s/u.test(String.fromCodePoint(codePoint)),
     ),
   )
-  const missing = [...required]
+  return [...required]
     .filter((codePoint) => !supported.has(codePoint))
     .map((codePoint) => String.fromCodePoint(codePoint))
-  assert.deepEqual(missing, [])
+}
+
+test('the Simplified Chinese UI font covers every localized firmware glyph', () => {
+  assert.deepEqual(
+    missingGlyphs(
+      join(firmwareRoot, 'host', 'modules', 'ui', 'assets', 'fonts', 'StackchanCJK-Regular.ttf'),
+      cjkLocales,
+    ),
+    [],
+  )
+})
+
+test('the Brazilian Portuguese UI font covers every pt-BR firmware glyph', () => {
+  assert.deepEqual(
+    missingGlyphs(join(firmwareRoot, 'host', 'modules', 'ui', 'assets', 'fonts', 'StackchanLatin-Regular.ttf'), [
+      'pt-BR',
+    ]),
+    [],
+  )
 })

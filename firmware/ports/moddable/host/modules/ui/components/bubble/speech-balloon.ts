@@ -1,4 +1,5 @@
 import { createFaceState, type FaceState, toPiuColorNumber, toPiuColorString } from 'face-state'
+import { getLocalizationLanguage } from 'localization'
 import {
   type BehaviorConstructor,
   Container,
@@ -29,7 +30,13 @@ const defaultOptions = {
   paddingX: 18,
   paddingY: 10,
   text: 'Hello from Stack-chan',
-  font: 'k8x12-12',
+}
+
+function defaultBalloonFont(): string {
+  const locale = getLocalizationLanguage()
+  if (locale === 'zh-CN') return 'StackchanCJK-12'
+  if (locale === 'pt-BR') return 'StackchanLatin-12'
+  return 'k8x12-12'
 }
 
 type SpeechBalloonTail = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
@@ -140,7 +147,7 @@ function getBubbleSkin(color: number, tail: SpeechBalloonTail): PiuSkin {
 }
 
 export const SpeechBalloon = Container.template((opts: BalloonOptions = {}) => {
-  const o = { ...defaultOptions, ...opts }
+  const o = { ...defaultOptions, font: defaultBalloonFont(), ...opts }
   const paddingX = resolveDimension(opts.paddingX ?? opts.padding, defaultOptions.paddingX)
   const paddingY = resolveDimension(opts.paddingY ?? opts.padding, defaultOptions.paddingY)
   const minHeight = resolveDimension(opts.minHeight, defaultOptions.minHeight)

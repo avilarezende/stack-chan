@@ -174,6 +174,7 @@ export function PreferencesPage() {
                 { value: 'ja', label: '日本語', translate: false },
                 { value: 'en', label: 'English', translate: false },
                 { value: 'zh-CN', label: '简体中文', translate: false },
+                { value: 'pt-BR', label: 'Português (Brasil)', translate: false },
               ])}
             </>
           )}

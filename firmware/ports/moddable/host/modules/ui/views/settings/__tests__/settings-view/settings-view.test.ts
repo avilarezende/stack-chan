@@ -329,6 +329,14 @@ mount(chineseView)
 const chineseHeader = chineseView.content.first as PiuContent
 const chineseLabel = chineseHeader.next as PiuContent & { string?: string }
 equal(chineseLabel.string, 'Wi-Fi：已连接', 'settings view should switch to Simplified Chinese immediately')
+
+setLocalizationLanguage('pt-BR')
+status.wifi = SettingsStatusValue.CONNECTED
+const portugueseView = settingsViews[SettingsViewId.WIFI].create(context)
+mount(portugueseView)
+const portugueseHeader = portugueseView.content.first as PiuContent
+const portugueseLabel = portugueseHeader.next as PiuContent & { string?: string }
+equal(portugueseLabel.string, 'Wi-Fi: Conectado', 'settings view should switch to Brazilian Portuguese immediately')
 setLocalizationLanguage('ja')
 
 trace('@@STACKCHAN_TEST:PASS@@\n')

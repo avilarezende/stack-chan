@@ -112,6 +112,15 @@
         "blocks": [],
         "localization": true,
         "monochrome": true
+      },
+      {
+        "source": "../modules/ui/assets/fonts/StackchanLatin-Regular",
+        "name": "StackchanLatin",
+        "size": 12,
+        "characters": " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-.:_%[]",
+        "blocks": [],
+        "localization": true,
+        "monochrome": true
       }
     ],
     "*-alpha": [

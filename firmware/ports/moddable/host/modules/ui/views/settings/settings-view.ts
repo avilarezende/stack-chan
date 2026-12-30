@@ -762,6 +762,7 @@ const SettingsLanguageView = {
       ['ja', 'language.japanese'],
       ['en', 'language.english'],
       ['zh-CN', 'language.chineseSimplified'],
+      ['pt-BR', 'language.portugueseBrazilian'],
     ]
     const content = new Container(null, {
       left: 0,

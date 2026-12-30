@@ -137,7 +137,7 @@ export function installCameraPreviewFeature<
     let frame: TFrame | undefined
     let session: CameraPreviewSession<TFrame> | undefined
     try {
-      deps.showBalloon('starting camera...')
+      deps.showBalloon(deps.localize('balloon.cameraStarting'))
       const options = {
         width: CAMERA_PREVIEW_CAPTURE_WIDTH,
         height: CAMERA_PREVIEW_CAPTURE_HEIGHT,
@@ -153,7 +153,7 @@ export function installCameraPreviewFeature<
       if (disposed) return
       if (!frame) {
         log('[CameraPreview] capture returned no frame\n')
-        deps.showBalloon('camera unavailable')
+        deps.showBalloon(deps.localize('balloon.cameraUnavailable'))
         return
       }
       const previewFrame = deps.prepareFrame(frame)
@@ -195,7 +195,7 @@ export function installCameraPreviewFeature<
       log(`[CameraPreview] error ${errorMessage(error)}\n`)
       if (!disposed) {
         try {
-          deps.showBalloon('camera error')
+          deps.showBalloon(deps.localize('balloon.cameraError'))
         } catch (balloonError) {
           log(`[CameraPreview] error balloon failed ${errorMessage(balloonError)}\n`)
         }

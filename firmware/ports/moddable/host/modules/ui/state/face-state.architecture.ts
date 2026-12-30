@@ -65,12 +65,15 @@ test('face parts bound their outline caches and avoid allocation in onFaceState'
     'host/modules/ui/components/face/parts/dog/eyebrow.ts',
     'host/modules/ui/components/face/parts/dog/mouth.ts',
     'host/modules/ui/components/face/parts/dog/nose.ts',
+    'host/modules/ui/components/face/parts/cat/ear.ts',
+    'host/modules/ui/components/face/parts/cat/nose.ts',
+    'host/modules/ui/components/face/parts/cat/whisker.ts',
   ]
 
   for (const file of partFiles) {
     const source = readFileSync(file, 'utf8')
     assert.match(source, /\brememberCachedValue\(/, `${file} should bound generated outline caches`)
-    if (file.includes('/dog/')) {
+    if (file.includes('/dog/') || file.includes('/cat/')) {
       assert.doesNotMatch(source, /coordinates\s*=/, `${file} should not update coordinates`)
     }
     const blocks = extractMethodBlocks(source, 'onFaceState')
