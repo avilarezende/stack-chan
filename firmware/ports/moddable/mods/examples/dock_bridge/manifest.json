@@ -1,0 +1,15 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_mod.json",
+    "../../../typings/mod/manifest-host-api.json"
+  ],
+  "config": {
+    "usbAudio": {
+      "enabled": true,
+      "headPtt": true
+    }
+  },
+  "modules": {
+    "*": ["./mod"]
+  }
+}
